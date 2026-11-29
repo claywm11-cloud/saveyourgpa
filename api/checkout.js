@@ -7,7 +7,7 @@ export async function POST(req) {
   const me = await getUser(req);
   if (!me) return json({ error: "Sign in first." }, 401);
   const p = me.profile;
-  if (isPremium(p) && p.renew && p.stripe_subscription_id) return json({ error: "You already have Premium." }, 400);
+  if (isPremium(p) && p.renew && p.stripe_subscription_id) return json({ error: "You already have Pro." }, 400);
 
   const body = await req.json().catch(() => ({}));
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: a study desk. Sticky top bar with course switcher, one scrolling column of chunky cards. Blue does the work, gold marks reward and Premium. */
+/* Layout idea: a study desk. Sticky top bar with course switcher, one scrolling column of chunky cards. Blue does the work, gold marks reward and Pro. */
 :root{
   --bg:#f3f7ff; --card:#ffffff; --ink:#0f1f45; --muted:#55668c; --line:#d6e0f6;
   --blue:#1b55e0; --blue-deep:#123a9e; --on-blue:#ffffff; --soft:#e6eeff;
@@ -279,11 +279,11 @@ textarea.work{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;f
 <script>
 "use strict";
 /* ---------- settings you can change ---------- */
-const LIMITS={mcqPerDay:15,sa:3,upload:1,askPerDay:1,blanks:10};   // mock exams are Premium only   // Basic plan limits
+const LIMITS={mcqPerDay:15,sa:3,upload:1,askPerDay:1,blanks:10};   // mock exams are Pro only   // Basic plan limits
 const PRICE="6.99";
 const SCHOOL_DOMAIN="mylaurier.ca";
 const REF_QUESTIONS=10;      // questions a referred friend must answer to count
-const REF_HOURS=1, TRIAL_HOURS=1; // Premium hours per referred friend, and for the free trial
+const REF_HOURS=1, TRIAL_HOURS=24; // Pro hours per referred friend, and for the free trial
 
 /* ---------- starter course content (sample, written for this preview) ---------- */
 const DEFAULT={
@@ -2988,9 +2988,9 @@ async function boot(){
   else{S=fresh();render()}
   sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_OUT"&&S.user){S=fresh();render()}});
   if(new URLSearchParams(location.search).get("paid")&&data.session)pollPaid()}
-async function pollPaid(){history.replaceState(null,"",location.pathname+location.hash);toast("Payment received. Turning on Premium...");
-  for(let i=0;i<15;i++){try{const r=await api("/api/me");applyProfile(r.profile);if(premium()){save();render();return toast("Premium is on. Thanks!")}}catch(e){}await new Promise(r=>setTimeout(r,2000))}
-  toast("Your payment went through. Premium can take a minute, so refresh shortly.")}
+async function pollPaid(){history.replaceState(null,"",location.pathname+location.hash);toast("Payment received. Turning on Pro...");
+  for(let i=0;i<15;i++){try{const r=await api("/api/me");applyProfile(r.profile);if(premium()){save();render();return toast("Pro is on. Thanks!")}}catch(e){}await new Promise(r=>setTimeout(r,2000))}
+  toast("Your payment went through. Pro can take a minute, so refresh shortly.")}
 let S=load();
 const ui={quiz:null,card:{i:0,flip:false,hideKnown:false},cover:false,sa:{},mock:null,grade:null,plan:null,chat:[],busy:"",draft:null,blank:{},toast:""};
 let AI=(input,o)=>api("/api/penguin",{input,kind:(o&&o.kind)||(Array.isArray(input)?"chat":"grade")});
@@ -3050,14 +3050,14 @@ const route=()=>{const r=(location.hash||"#home").slice(1);return TABS.some(t=>t
 function planCards(inApp){const cc=inApp&&S.courses[S.cur]||{},ng=!!cc.noGrade,tp=hasTpl(cc),ex=!!cc.explain,nf=(cc.sa||[]).filter(x=>x.free).length;return `<div class="plans">
  <div class="card plan stack"><h3>Basic</h3><div class="price">Free</div>
   <ul class="ticks"><li>${LIMITS.mcqPerDay} multiple choice questions a day</li><li>All study notes with diagrams and highlights</li><li>Flashcards</li><li>${LIMITS.blanks} fill in the blank questions per course</li>${ex?`<li>${nf} full problems with step-by-step explanations</li>`:ng?`<li>${LIMITS.sa} full problems marked by Professor Penguin, score only</li>${tp?"<li>1 statement to fill in and get graded</li>":""}`:`<li>${LIMITS.sa} short answers marked by Professor Penguin</li><li>${LIMITS.upload} essay, slideshow or presentation graded</li>`}</ul></div>
- <div class="card plan best stack"><div class="row between"><h3>Premium</h3><span class="pill gold">Most popular</span></div><div><span class="price">$${PRICE}</span> <span class="muted">a month</span></div><p class="small muted">Renews every month.</p>
-  <ul class="ticks"><li>Everything in Basic</li><li>Unlimited multiple choice</li><li>Every fill in the blank question</li>${ex?"<li>Every problem unlocked: submit your answer, then see the full explanation</li>":ng?"<li>Unlimited problems marked line by line, with the full worked solution</li>"+(tp?"<li>All 6 statements to fill in, graded line by line</li>":""):"<li>Unlimited short answers with in-depth feedback and model answers</li>"}<li>Mock exams: full papers marked at the end (Premium only)</li>${ng?"":"<li>Unlimited uploads graded against your rubric</li>"}<li>Study plan built around all your exams</li><li>Ask Professor Penguin anything</li></ul>
-  ${inApp?`<div class="row">${S.trial.day?"":`<button class="btn gold" data-act="trialDay">Start ${TRIAL_HOURS}-hour free trial</button>`}${S.trial.week?"":`<button class="btn" data-act="trialWeek">7 days free with a card</button>`}<button class="btn ghost" data-act="subscribe">Subscribe, $${PRICE} a month</button></div>`:""}</div></div>`}
+ <div class="card plan best stack"><div class="row between"><h3>Pro</h3><span class="pill gold">Most popular</span></div><div><span class="price">$${PRICE}</span> <span class="muted">a month</span></div><p class="small muted">Renews every month.</p>
+  <ul class="ticks"><li>Everything in Basic</li><li>Unlimited multiple choice</li><li>Every fill in the blank question</li>${ex?"<li>Every problem unlocked: submit your answer, then see the full explanation</li>":ng?"<li>Unlimited problems marked line by line, with the full worked solution</li>"+(tp?"<li>All 6 statements to fill in, graded line by line</li>":""):"<li>Unlimited short answers with in-depth feedback and model answers</li>"}<li>Mock exams: full papers marked at the end (Pro only)</li>${ng?"":"<li>Unlimited uploads graded against your rubric</li>"}<li>Study plan built around all your exams</li><li>Ask Professor Penguin anything</li></ul>
+  ${inApp?`<div class="row">${S.trial.day?"":`<button class="btn gold" data-act="trialDay">Start 1-day free trial</button>`}<button class="btn ghost" data-act="subscribe">Subscribe, $${PRICE} a month</button></div>`:""}</div></div>`}
 
 const ICON=d=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const footer=()=>`<footer class="foot"><div class="wrap">${logo}<p class="small muted" style="max-width:60ch">SaveYourGPA is an independent study tool. It is not affiliated with or endorsed by Wilfrid Laurier University.</p></div></footer>`;
 function landing(){const b=DEFAULT.BU111;
- return `<div class="top"><div class="wrap">${logo}<span style="flex:1"></span><button class="btn sm ghost" data-act="jump" data-a="plans-sec">Plans</button><button class="btn sm gold" data-act="jump" data-a="signup">Start free</button></div></div>
+ return `<div class="top"><div class="wrap">${logo}<span style="flex:1"></span><button class="btn sm ghost" data-act="jump" data-a="plans-sec">Try Pro</button><button class="btn sm gold" data-act="jump" data-a="signup">Start free</button></div></div>
 <div class="wrap"><section class="hero">
  <div class="stack" style="gap:18px"><span class="eyebrow">Built for Laurier students, course by course</span>
   <h1>Walk into the exam already knowing <em>your mark</em>.</h1>
@@ -3082,7 +3082,7 @@ function landing(){const b=DEFAULT.BU111;
  <div class="steps">${[["Sign up with your Laurier email","It takes two fields. Basic is free and stays free."],["Pick your courses","Switch between them from the top bar whenever you want."],["Practise, get marked, fix it","Answer questions, hand in short answers and see exactly which rubric points you missed."]].map(f=>`<div class="card stack step"><h3>${f[0]}</h3><p class="muted">${f[1]}</p></div>`).join("")}</div></section>
 <section class="sect"><h2>Everything for one course in one place</h2>
  <div class="grid">${[["Questions that match the exam","Multiple choice, fill in the blank and short answers, sorted by topic so you drill what you keep missing.","M4 6h3v3H4zM4 15h3v3H4zM10 7.5h10M10 16.5h10",""],["Marked like a real paper","Short answers and mock exams are marked against a rubric, with the missing points spelled out.","M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3","gold"],["Notes worth reading","Short notes with diagrams, the key wording highlighted and a must-know tag on what matters.","M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5",""],["A plan across every class","Tell it your exam dates and hours. It builds a day-by-day schedule that leans on your weakest topics.","M4 5h16v15H4zM4 10h16M8 3v4M16 3v4","gold"]].map(f=>`<div class="card stack feat"><span class="ico ${f[3]}">${ICON(f[2])}</span><h3>${f[0]}</h3><p class="muted">${f[1]}</p></div>`).join("")}</div></section>
-<section class="sect" id="plans-sec"><h2>Plans</h2><p class="lede">Start on Basic. Go Premium for the month you have exams.</p>${planCards(false)}
+<section class="sect" id="plans-sec"><h2>Plans</h2><p class="lede">Start on Basic. Go Pro for the month you have exams.</p>${planCards(false)}
  <div><button class="btn gold lg" data-act="jump" data-a="signup">Start free</button></div></section></div>${footer()}`}
 
 function pickCourses(){return `<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack">
@@ -3093,7 +3093,7 @@ function pickCourses(){return `<div class="top"><div class="wrap">${logo}</div><
 function shell(body){const r=route(),pr=premium();
  return `<div class="top"><div class="wrap">${logo}
   <div class="courses" aria-label="Your courses">${S.enrolled.map(c=>`<button class="chip ${c===S.cur?"on":""}" data-act="course" data-a="${esc(c)}">${esc(c)}</button>`).join("")}<button class="chip" data-act="addCourse" aria-label="Add or drop courses">+</button></div>
-  ${pr?`<span class="pill gold">Premium, ${S.plan.renew?"renews "+new Date(S.plan.until).toLocaleDateString("en-CA",{month:"short",day:"numeric"}):timeLeft()}</span>`:`<button class="btn gold sm" data-act="tryPremium">Try Premium</button>`}
+  ${pr?`<span class="pill gold">Pro, ${S.plan.renew?"renews "+new Date(S.plan.until).toLocaleDateString("en-CA",{month:"short",day:"numeric"}):timeLeft()}</span>`:`<button class="btn gold sm" data-act="tryPremium">Try Pro</button>`}
   <button class="btn ghost sm" data-act="signout">Sign out</button></div>
   <nav class="tabs">${tabsFor(C()).map(t=>`${t[0]===(C().noGrade?"tutor":"grade")?'<span class="tabsep" aria-hidden="true"></span>':""}<button class="tab ${t[0]===r?"on":""}" data-act="go" data-a="${t[0]}" ${t[0]===r?'aria-current="page"':""}>${t[1]}</button>`).join("")}</nav></div>
  <div class="wrap"><main class="stack">${body}</main></div>${footer()}`}
@@ -3103,7 +3103,7 @@ function vHome(){const c=C(),rd=readiness(S.cur),tp=topics(S.cur),u=usage(),ex=e
  const tip=weak&&weak.pct<100?`Your weakest topic is <strong>${esc(weak.topic)}</strong>. Do ten questions on it, then reread the note.`:"Every topic is looking strong. Sit a mock exam to prove it.";
  return `<div class="banner">${penguin(64)}<div class="txt"><h2>Hi ${esc(S.user.name)}, here is ${esc(c.code)}.</h2><p>${tip}</p></div>${days!==null&&days>=0?`<div class="count"><b>${days}</b>day${days===1?"":"s"} to exam</div>`:""}</div>
  <h2>What do you want to do in ${esc(c.code)}?</h2>
- <div class="modes">${[["mock",c.code==="BU127"||c.code==="MA129"||c.code==="KP100"||c.code==="BI110"||c.code==="PS101"||c.code==="EC120"?"Mock final exam":"Mock exam",pr()?"Full paper, marked at the end":"Premium: full paper, marked at the end","M4 3h12l4 4v14H4zM8 11h8M8 15h8M8 7h4"],["quiz","Multiple choice",c.mcq.length+" questions","M4 6h3v3H4zM4 15h3v3H4zM10 7.5h10M10 16.5h10"],["written",saName(c),c.written?c.sa.length+(c.explain?" problems with step-by-step explanations":c.saLabel?" full problems, marked with worked solutions":" marked by Professor Penguin"):"Not on this exam","M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"],["notes","Notes",c.notes.length+" sets with diagrams","M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5"],["cheat","Cheat sheet","One page, both sides, ready to print","M6 2h9l5 5v15H6zM15 2v5h5M9 12h8M9 16h8"],["templates","Statements",(pr()?"Fill them in, graded line by line":"1 free to fill in and get graded"),"M4 4h16v16H4zM4 9h16M10 9v11"],["cards","Flashcards",c.cards.length+" cards","M3 7h14v12H3zM7 4h14v12"],["blanks","Fill in the blank",!pr()&&c.blanks.length>LIMITS.blanks?LIMITS.blanks+" free, "+c.blanks.length+" with Premium":c.blanks.length+" sentences","M3 8h18M3 16h6M12 16h9M9 13v6"],["grade","Get work graded","Essays and slides","M12 3l2.6 5.6 6 .7-4.4 4.2 1.1 6L12 16.6 6.7 19.5l1.1-6L3.4 9.3l6-.7z"],["tutor","Study plan","Schedule across your exams","M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"]].filter(t=>!(t[0]==="grade"&&c.noGrade)&&!(t[0]==="templates"&&!hasTpl(c))&&!(t[0]==="cheat"&&!c.cheat)).map((t,i)=>`<button class="mode ${i===0?"feature":""}" data-act="go" data-a="${t[0]}"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t[3]}"/></svg></span><span class="stack" style="gap:2px"><strong>${t[1]}</strong><span class="what">${t[2]}</span></span></button>`).join("")}</div>
+ <div class="modes">${[["mock",c.code==="BU127"||c.code==="MA129"||c.code==="KP100"||c.code==="BI110"||c.code==="PS101"||c.code==="EC120"?"Mock final exam":"Mock exam",pr()?"Full paper, marked at the end":"Pro: full paper, marked at the end","M4 3h12l4 4v14H4zM8 11h8M8 15h8M8 7h4"],["quiz","Multiple choice",c.mcq.length+" questions","M4 6h3v3H4zM4 15h3v3H4zM10 7.5h10M10 16.5h10"],["written",saName(c),c.written?c.sa.length+(c.explain?" problems with step-by-step explanations":c.saLabel?" full problems, marked with worked solutions":" marked by Professor Penguin"):"Not on this exam","M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"],["notes","Notes",c.notes.length+" sets with diagrams","M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5"],["cheat","Cheat sheet","One page, both sides, ready to print","M6 2h9l5 5v15H6zM15 2v5h5M9 12h8M9 16h8"],["templates","Statements",(pr()?"Fill them in, graded line by line":"1 free to fill in and get graded"),"M4 4h16v16H4zM4 9h16M10 9v11"],["cards","Flashcards",c.cards.length+" cards","M3 7h14v12H3zM7 4h14v12"],["blanks","Fill in the blank",!pr()&&c.blanks.length>LIMITS.blanks?LIMITS.blanks+" free, "+c.blanks.length+" with Pro":c.blanks.length+" sentences","M3 8h18M3 16h6M12 16h9M9 13v6"],["grade","Get work graded","Essays and slides","M12 3l2.6 5.6 6 .7-4.4 4.2 1.1 6L12 16.6 6.7 19.5l1.1-6L3.4 9.3l6-.7z"],["tutor","Study plan","Schedule across your exams","M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"]].filter(t=>!(t[0]==="grade"&&c.noGrade)&&!(t[0]==="templates"&&!hasTpl(c))&&!(t[0]==="cheat"&&!c.cheat)).map((t,i)=>`<button class="mode ${i===0?"feature":""}" data-act="go" data-a="${t[0]}"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t[3]}"/></svg></span><span class="stack" style="gap:2px"><strong>${t[1]}</strong><span class="what">${t[2]}</span></span></button>`).join("")}</div>
  <div class="grid">
   <div class="card row"><div class="ring" style="--p:${rd}"><div>${rd}%</div></div><div class="stack" style="gap:4px"><h3>Exam readiness</h3><p class="small muted">Half questions, 30% flashcards, 20% notes read.</p></div></div>
   <div class="card stack"><h3>${days===null?"When is your exam?":days>=0?days+" day"+(days===1?"":"s")+" to your exam":"Exam date has passed"}</h3><label class="small">Exam date<input type="date" id="exam-date" value="${esc(ex||"")}"></label><div><button class="btn sm ghost" data-act="saveExam">Save date</button></div></div>
@@ -3114,7 +3114,7 @@ function vHome(){const c=C(),rd=readiness(S.cur),tp=topics(S.cur),u=usage(),ex=e
 const pr=premium;
 const saName=c=>(c&&c.saLabel)||"Short answers";
 const hasTpl=c=>!!(c&&c.templates&&c.templates.length);
-const tabsFor=c=>TABS.filter(t=>!(t[0]==="grade"&&c.noGrade)&&!(t[0]==="templates"&&!hasTpl(c))&&!(t[0]==="cheat"&&!c.cheat)).map(t=>t[0]==="written"?["written",saName(c)]:t);
+const tabsFor=c=>TABS.filter(t=>!(t[0]==="grade"&&c.noGrade)&&!(t[0]==="templates"&&!hasTpl(c))&&!(t[0]==="cheat"&&!c.cheat)).map(t=>t[0]==="written"?["written",saName(c)]:t[0]==="plans"?["plans",pr()?"My plan":"Try Pro"]:t);
 const ledger=t=>`<pre class="ledger">${esc(t)}</pre>`;
 const saQ=x=>`<p style="font-weight:600;flex:1;min-width:240px;white-space:pre-line">${esc(x.q)}</p>`;
 function timeLeft(){const ms=S.plan.until-Date.now();if(ms>=2*DAY)return Math.ceil(ms/DAY)+" days left";if(ms>=36e5)return Math.ceil(ms/36e5)+" hours left";return Math.max(1,Math.ceil(ms/6e4))+" min left"}
@@ -3136,8 +3136,8 @@ function gradeTpl(pz,prefix){const tol=pz.tol||0;const rows=pz.rows.map((r,k)=>{
 function tplForm(pz,prefix,res){return `${ledger(pz.data)}<div class="fill">${pz.rows.map((r,k)=>r.ans==null?`<div class="fh">${esc(r.label)}</div>`:`<label class="frow ${r.total?"tot":""}"><span>${esc(r.label)}</span><input id="${prefix+k}" data-keep inputmode="text" autocomplete="off" placeholder="0">${res?(res.rows[k].ok?'<span class="pill good">Right</span>':`<span class="pill bad">${fmtAmt(r.ans)}</span>`):""}</label>`).join("")}</div>`}
 const tplResult=g=>say("You got "+g.got+" of "+g.n+" lines right. Mark: "+g.score+" out of "+g.marks+".",g.got===g.n?"Every line is right. Try it again tomorrow from a blank page.":"The correct amount is shown in red beside each line you missed. Fix those and grade it again.",60);
 function vTemplates(){const c=C(),n=c.templates.length;
- return `<div class="row between"><h2>${esc(c.code)} statements</h2>${pr()?'<span class="pill gold">All '+n+' unlocked</span>':'<span class="pill">1 of '+n+' free</span>'}</div>${say("Learn the layout, then fill one in.","On the exam you build these from a blank page. Study the layout, then open the practice, fill in the amounts from the information given and I grade it line by line."+(pr()?"":" The statement of earnings is free. Premium unlocks the other "+(n-1)+"."))}
- ${c.templates.map((t,i)=>{if(i>0&&!pr())return `<article class="card row between"><div class="stack" style="gap:4px"><h3>${esc(t.title)}</h3><p class="small muted">Layout, fill-in practice and line-by-line grading.</p></div><div class="row"><span class="pill gold">Premium</span><button class="btn gold sm" data-act="tplLocked">Unlock</button></div></article>`;
+ return `<div class="row between"><h2>${esc(c.code)} statements</h2>${pr()?'<span class="pill gold">All '+n+' unlocked</span>':'<span class="pill">1 of '+n+' free</span>'}</div>${say("Learn the layout, then fill one in.","On the exam you build these from a blank page. Study the layout, then open the practice, fill in the amounts from the information given and I grade it line by line."+(pr()?"":" The statement of earnings is free. Pro unlocks the other "+(n-1)+"."))}
+ ${c.templates.map((t,i)=>{if(i>0&&!pr())return `<article class="card row between"><div class="stack" style="gap:4px"><h3>${esc(t.title)}</h3><p class="small muted">Layout, fill-in practice and line-by-line grading.</p></div><div class="row"><span class="pill gold">Pro</span><button class="btn gold sm" data-act="tplLocked">Unlock</button></div></article>`;
   const open=ui.tplOpen===i,res=ui.tplRes&&ui.tplRes[i],pz=t.practice;
   return `<article class="card stack"><div class="row between"><h3>${esc(t.title)}</h3><span class="pill">${esc(t.when||"")}</span></div>${open?"":ledger(t.body)}${t.tip?`<p class="note-preview"><strong>Remember.</strong> ${esc(t.tip)}</p>`:""}
   <div class="row">${pz?`<button class="btn sm ${open?"ghost":""}" data-act="tplOpen" data-a="${i}">${open?"Back to the layout":"Fill it in and get graded"}</button>`:""}<button class="btn sm ghost" data-act="copyTpl" data-a="${i}">Copy layout</button></div>
@@ -3174,10 +3174,10 @@ function chart(g){if(!g)return"";const W=420,H=270,L=46,B=226,R=356,T=18,X=g.max
 /* ---------- cheat sheet ---------- */
 function vCheat(){const c=C();if(!c.cheat)return empty("No cheat sheet for this course.");
  const lock=!pr(),list=lock?c.cheat.slice(0,2):c.cheat;
- return `<div class="row between noprint"><h2>Cheat sheet</h2><div class="row">${lock?`<span class="pill gold">Premium</span>`:`<button class="btn sm" data-act="printCheat">Print or save as PDF</button>`}</div></div>
- ${say(esc(c.cheatNote||"Everything worth putting on your study sheet."),lock?"Basic shows the first two sections. Premium unlocks the full sheet, ready to print on one page, both sides.":"Print it double-sided on one sheet of letter paper, or copy it out by hand. Writing it yourself helps it stick.",60)}
+ return `<div class="row between noprint"><h2>Cheat sheet</h2><div class="row">${lock?`<span class="pill gold">Pro</span>`:`<button class="btn sm" data-act="printCheat">Print or save as PDF</button>`}</div></div>
+ ${say(esc(c.cheatNote||"Everything worth putting on your study sheet."),lock?"Basic shows the first two sections. Pro unlocks the full sheet, ready to print on one page, both sides.":"Print it double-sided on one sheet of letter paper, or copy it out by hand. Writing it yourself helps it stick.",60)}
  <div class="cheat">${list.map(s=>`<section class="cheatsec"><h3>${esc(s.h)}</h3><ul>${s.items.map(i=>`<li>${rich(i).replace(/^<p>|<\/p>$/g,"")}</li>`).join("")}</ul></section>`).join("")}</div>
- ${lock?`<div class="card stack noprint" style="border-color:var(--gold)">${say((c.cheat.length-2)+" more sections with Premium.","The full sheet covers every chapter, with the formulas and graph rules you need on exam day.",60)}<div class="row"><button class="btn gold" data-act="cheatLocked">Try Premium</button></div></div>`:""}`}
+ ${lock?`<div class="card stack noprint" style="border-color:var(--gold)">${say((c.cheat.length-2)+" more sections with Pro.","The full sheet covers every chapter, with the formulas and graph rules you need on exam day.",60)}<div class="row"><button class="btn gold" data-act="cheatLocked">Try Pro</button></div></div>`:""}`}
 
 function vQuiz(){const c=C(),q=ui.quiz,u=usage();
  if(!c.mcq.length)return empty("No multiple choice questions yet for this course.");
@@ -3197,7 +3197,7 @@ function vBlanks(){const c=C();if(!c.blanks.length)return empty("No fill in the 
  const lockN=pr()?0:Math.max(0,c.blanks.length-LIMITS.blanks),list=lockN?c.blanks.slice(0,LIMITS.blanks):c.blanks;
  return `<div class="row between"><h2>Fill in the blank</h2>${lockN?`<span class="pill">${LIMITS.blanks} free</span>`:""}</div>${list.map(b=>{const r=ui.blank[b.id];return `<div class="card stack"><p style="font-weight:600">${esc(b.text)}</p>
  <div class="row"><input id="bl-${esc(b.id)}" data-keep style="max-width:260px" placeholder="Your answer" aria-label="Your answer"><button class="btn sm" data-act="checkBlank" data-a="${esc(b.id)}">Check</button>
- ${r===undefined?"":r?'<span class="pill good">Correct</span>':`<span class="pill bad">Answer: ${esc(b.answer.split("|")[0])}</span>`}</div></div>`}).join("")}${lockN?`<div class="card stack" style="border-color:var(--gold)">${say(lockN+" more "+(lockN===1?"question":"questions")+" with Premium.","Basic gets the first "+LIMITS.blanks+" fill in the blank questions in each course. Premium unlocks all "+c.blanks.length+".",60)}<div class="row"><button class="btn gold" data-act="blanksLocked">Try Premium</button></div></div>`:""}`}
+ ${r===undefined?"":r?'<span class="pill good">Correct</span>':`<span class="pill bad">Answer: ${esc(b.answer.split("|")[0])}</span>`}</div></div>`}).join("")}${lockN?`<div class="card stack" style="border-color:var(--gold)">${say(lockN+" more "+(lockN===1?"question":"questions")+" with Pro.","Basic gets the first "+LIMITS.blanks+" fill in the blank questions in each course. Pro unlocks all "+c.blanks.length+".",60)}<div class="row"><button class="btn gold" data-act="blanksLocked">Try Pro</button></div></div>`:""}`}
 
 function saResult(item,r,deep){const ex=!!C().explain,quick=ex&&r.by!=="ai";
  const sol=/\n/.test(item.model)?`<div class="stack" style="gap:6px"><strong>${ex?"Explanation":"Worked solution"}</strong>${ledger(item.model)}</div>`:`<div class="note-preview"><strong>Model answer.</strong> ${esc(item.model)}</div>`;
@@ -3207,20 +3207,20 @@ function saResult(item,r,deep){const ex=!!C().explain,quick=ex&&r.by!=="ai";
  <p class="small muted">${r.by==="ai"?"Marked by Professor Penguin.":"Quick mark: checked against the rubric's key terms."}</p>
  ${deep?`<div class="stack" style="gap:6px">${item.rubric.map((x,i)=>`<div class="row" style="flex-wrap:nowrap;align-items:flex-start"><span class="pill ${r.hits[i]?"good":"bad"}">${r.hits[i]?"Hit":"Missed"}</span><span>${esc(x.pt)}</span></div>`).join("")}</div>
   ${r.improve?`<p><strong>Next time:</strong> ${esc(r.improve)}</p>`:""}${sol}`
-  :`<div class="note-preview">${item.data?"Premium shows which steps you missed and the full worked solution.":"Premium shows which rubric points you missed, what to fix and a model answer."} <button class="btn gold sm" data-act="go" data-a="plans">See Premium</button></div>`}</div>`}
+  :`<div class="note-preview">${item.data?"Pro shows which steps you missed and the full worked solution.":"Pro shows which rubric points you missed, what to fix and a model answer."} <button class="btn gold sm" data-act="go" data-a="plans">See Pro</button></div>`}</div>`}
 function vWritten(){const c=C();if(!c.written||!c.sa.length)return `<h2>${esc(saName(c))}</h2>${say(esc(c.code)+" is multiple choice only.","There are no written questions on this exam, so spend your time on questions and flashcards.")}`;
  const ex=!!c.explain,nf=c.sa.filter(x=>x.free).length,list=ex?c.sa.filter(x=>x.free).concat(c.sa.filter(x=>!x.free)):c.sa;
  return `<div class="row between"><h2>${esc(saName(c))}</h2>${pr()?`<span class="pill gold">${ex?"All "+c.sa.length+" unlocked":"Unlimited marking"}</span>`:ex?`<span class="pill">${nf} of ${c.sa.length} free</span>`:`<span class="pill">${Math.max(0,LIMITS.sa-S.usage.sa)} of ${LIMITS.sa} free markings left</span>`}</div>
- ${ex?say("Do it yourself first, then check.","Work the problem on paper. Type your answer, submit it, and the full explanation opens so you can compare every step. "+esc(c.saHint||"")+(pr()?"":" "+nf+" problems are free. Premium unlocks the other "+(c.sa.length-nf)+".")):c.saLabel?say("Work each one like it is on the exam.","Show your calculations. Write journal entries one line per account, for example: Dr Cash 5,000 then Cr Common shares 5,000. I mark each step."+(pr()?"":" Basic shows your score. Premium shows which steps you missed and the full worked solution.")):""}
- ${list.map(x=>{const lock=ex&&!x.free&&!pr();return `<div class="card stack"><div class="row between"><span class="pill">${esc(x.topic||"General")}</span><span class="row" style="gap:6px">${ex&&!pr()?(x.free?'<span class="pill good">Free</span>':'<span class="pill gold">Premium</span>'):""}<span class="pill">${x.marks} marks</span></span></div>${x.data?ledger(x.data):""}${saQ(x)}
- ${lock?`<div class="note-preview row between"><span>Premium unlocks this problem's answer box and step-by-step explanation.</span><button class="btn gold sm" data-act="saLocked">Unlock</button></div>`:`<textarea id="sa-${esc(x.id)}" data-keep class="${x.data||ex?"work":""}" placeholder="${ex?"Type your final answer, and your steps if you want them checked.":x.data?"Show your work here. One line per calculation or journal entry line.":"Write your answer the way you would on the exam."}" aria-label="Your answer"></textarea>
+ ${ex?say("Do it yourself first, then check.","Work the problem on paper. Type your answer, submit it, and the full explanation opens so you can compare every step. "+esc(c.saHint||"")+(pr()?"":" "+nf+" problems are free. Pro unlocks the other "+(c.sa.length-nf)+".")):c.saLabel?say("Work each one like it is on the exam.","Show your calculations. Write journal entries one line per account, for example: Dr Cash 5,000 then Cr Common shares 5,000. I mark each step."+(pr()?"":" Basic shows your score. Pro shows which steps you missed and the full worked solution.")):""}
+ ${list.map(x=>{const lock=ex&&!x.free&&!pr();return `<div class="card stack"><div class="row between"><span class="pill">${esc(x.topic||"General")}</span><span class="row" style="gap:6px">${ex&&!pr()?(x.free?'<span class="pill good">Free</span>':'<span class="pill gold">Pro</span>'):""}<span class="pill">${x.marks} marks</span></span></div>${x.data?ledger(x.data):""}${saQ(x)}
+ ${lock?`<div class="note-preview row between"><span>Pro unlocks this problem's answer box and step-by-step explanation.</span><button class="btn gold sm" data-act="saLocked">Unlock</button></div>`:`<textarea id="sa-${esc(x.id)}" data-keep class="${x.data||ex?"work":""}" placeholder="${ex?"Type your final answer, and your steps if you want them checked.":x.data?"Show your work here. One line per calculation or journal entry line.":"Write your answer the way you would on the exam."}" aria-label="Your answer"></textarea>
  <div><button class="btn" data-act="gradeSA" data-a="${esc(x.id)}" ${ui.busy===x.id?"disabled":""}>${ui.busy===x.id?"Professor Penguin is checking...":ex?"Submit and see the explanation":"Mark my answer"}</button></div>
  ${ui.sa[x.id]?saResult(x,ui.sa[x.id].r,ui.sa[x.id].deep):""}`}</div>`}).join("")}`}
 
 function vMock(){const c=C(),m=ui.mock;
  if(!c.mcq.length)return empty("Add questions to this course before sitting a mock exam.");
- if(!pr()&&!m)return `<div class="row between"><h2>Mock exam</h2><span class="pill gold">Premium</span></div>${say("Mock exams are for Premium.","A full paper built like the real exam and marked at the end. Start a free trial to sit one now.")}${planCards(true)}`;
- if(!m)return `<div class="row between"><h2>Mock exam</h2><span class="pill gold">Premium</span></div>${say("One full paper, marked at the end.","Up to "+(c.mockMcq||30)+" multiple choice"+(c.written&&c.sa.length?" and "+Math.min(c.mockSa||3,c.sa.length)+(c.saLabel?" full problems":" short answers")+(c.sa.some(x=>x.topic==="Estimation")?", including at least one estimation question":""):"")+(hasTpl(c)?", plus one financial statement to fill in":"")+". No feedback until you hand it in.")}
+ if(!pr()&&!m)return `<div class="row between"><h2>Mock exam</h2><span class="pill gold">Pro</span></div>${say("Mock exams are for Pro.","A full paper built like the real exam and marked at the end. Start a free trial to sit one now.")}${planCards(true)}`;
+ if(!m)return `<div class="row between"><h2>Mock exam</h2><span class="pill gold">Pro</span></div>${say("One full paper, marked at the end.","Up to "+(c.mockMcq||30)+" multiple choice"+(c.written&&c.sa.length?" and "+Math.min(c.mockSa||3,c.sa.length)+(c.saLabel?" full problems":" short answers")+(c.sa.some(x=>x.topic==="Estimation")?", including at least one estimation question":""):"")+(hasTpl(c)?", plus one financial statement to fill in":"")+". No feedback until you hand it in.")}
   <div><button class="btn" data-act="mockStart">Start mock exam</button></div>`;
  const qs=m.ids.map(id=>c.mcq.find(q=>q.id===id)),sas=m.sa.map(id=>c.sa.find(q=>q.id===id));
  if(m.result)return `<h2>Mock exam result</h2>${say("Final mark: "+m.result.got+" out of "+m.result.total+" ("+Math.round(m.result.got/m.result.total*100)+"%).","Review every question below.")}
@@ -3255,7 +3255,7 @@ function buildPlan(){const hours=Math.max(.5,Number(S.hours)||2),blocks=Math.rou
    tasks.push({code:x.code,what:(x.days-d<=1&&k===0)?"Sit a mock exam":kinds[x.n%4]});x.n++}});
   const date=new Date(Date.now()+d*DAY);rows.push({label:d===0?"Today":date.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric"}),tasks})}
  return rows}
-function vTutor(){if(!pr())return `<h2>Study plan</h2>${say("This one is Premium.","I build a day-by-day schedule across all your classes and answer questions any time.")}${planCards(true)}`;
+function vTutor(){if(!pr())return `<h2>Study plan</h2>${say("This one is Pro.","I build a day-by-day schedule across all your classes and answer questions any time.")}${planCards(true)}`;
  return `<h2>Study plan</h2>${say("Tell me your exams and your hours.","I split each day across your courses, weighted to the nearest exam and your weakest topics.")}
  <div class="card stack"><div class="grid">${S.enrolled.map(code=>`<label>${esc(code)} exam date<input type="date" id="ex-${esc(code)}" value="${esc(examOf(code))}"></label>`).join("")}<label>Hours you can study a day<input type="number" id="t-hours" min="0.5" max="12" step="0.5" value="${esc(S.hours)}"></label></div>
  <div><button class="btn" data-act="makePlan">Build my plan</button></div></div>
@@ -3264,15 +3264,15 @@ function vTutor(){if(!pr())return `<h2>Study plan</h2>${say("This one is Premium
 
 function refCode(){let h=0;for(const ch of S.user.email)h=(h*31+ch.charCodeAt(0))>>>0;return h.toString(36).slice(0,6)}
 function vRefer(){const ok=S.refs.filter(r=>r.answered>=REF_QUESTIONS).length;const link="https://saveyourgpa.ca/r/"+refCode();const hr=n=>n+" hour"+(n===1?"":"s");
- return `<h2>Refer friends, get free Premium</h2>${say("Every friend is "+hr(REF_HOURS)+" of Premium.","Each friend who signs up with your link and answers "+REF_QUESTIONS+" questions adds "+hr(REF_HOURS)+" of Premium to your account. There is no limit, and the hours stack.")}
- <div class="card stack"><label>Your link<input id="ref-link" readonly value="${esc(link)}"></label><div class="row"><button class="btn" data-act="copyRef">Copy link</button><span class="pill gold">${hr(ok*REF_HOURS)} of Premium earned</span><span class="pill">${ok} friend${ok===1?"":"s"} referred</span></div></div>
+ return `<h2>Refer friends, get free Pro</h2>${say("Every friend is "+hr(REF_HOURS)+" of Pro.","Each friend who signs up with your link and answers "+REF_QUESTIONS+" questions adds "+hr(REF_HOURS)+" of Pro to your account. There is no limit, and the hours stack.")}
+ <div class="card stack"><label>Your link<input id="ref-link" readonly value="${esc(link)}"></label><div class="row"><button class="btn" data-act="copyRef">Copy link</button><span class="pill gold">${hr(ok*REF_HOURS)} of Pro earned</span><span class="pill">${ok} friend${ok===1?"":"s"} referred</span></div></div>
  <div class="card stack"><h3>Your referrals</h3>${S.refs.length?`<div class="tablewrap"><table><tr><th>Friend</th><th>Questions answered</th><th>Status</th><th>You earned</th></tr>${S.refs.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.answered}</td><td><span class="pill ${r.answered>=REF_QUESTIONS?"good":""}">${r.answered>=REF_QUESTIONS?"Counted":"Signed up"}</span></td><td>${r.answered>=REF_QUESTIONS?hr(REF_HOURS):"Nothing yet"}</td></tr>`).join("")}</table></div>`:'<p class="muted">No one has used your link yet.</p>'}
  <p class="small muted">Referral rewards switch on soon. Your link already works, so friends who join now will count.</p></div>`}
 
-function vPlans(){return `<h2>Plans</h2>${pr()?say("You are on Premium.",S.plan.renew?"Monthly Premium. Renews on "+new Date(S.plan.until).toLocaleDateString("en-CA",{month:"long",day:"numeric"})+" for $"+PRICE+". <button class=\"btn sm ghost\" data-act=\"cancelRenew\">Cancel renewal</button>":"Source: "+esc(S.plan.src)+". Active until "+new Date(S.plan.until).toLocaleString("en-CA",{month:"long",day:"numeric",hour:"numeric",minute:"2-digit"}).replace(/\.$/,"")+"."+(S.plan.src==="Monthly Premium"?" Renewal is off. <button class=\"btn sm ghost\" data-act=\"resumeRenew\">Turn renewal back on</button>":"")):say("You are on Basic.","Try Premium free for an hour. No card needed.")}
+function vPlans(){return `<h2>Plans</h2>${pr()?say("You are on Pro.",S.plan.renew?"Monthly Pro. Renews on "+new Date(S.plan.until).toLocaleDateString("en-CA",{month:"long",day:"numeric"})+" for $"+PRICE+". <button class=\"btn sm ghost\" data-act=\"cancelRenew\">Cancel renewal</button>":"Source: "+esc(S.plan.src)+". Active until "+new Date(S.plan.until).toLocaleString("en-CA",{month:"long",day:"numeric",hour:"numeric",minute:"2-digit"}).replace(/\.$/,"")+"."+(S.plan.src==="Monthly Pro"?" Renewal is off. <button class=\"btn sm ghost\" data-act=\"resumeRenew\">Turn renewal back on</button>":"")):say("You are on Basic.","Try Pro free for a day. No card needed.")}
  ${planCards(true)}
- <div class="card stack"><h3>Three ways to get Premium free</h3><ul class="ticks"><li>${TRIAL_HOURS} hour free, no card ${S.trial.day?"(used)":""}</li><li>7 days free when you add a card. Cancel before it ends and you pay nothing. Otherwise it rolls into Premium at $${PRICE} a month ${S.trial.week?"(used)":""}</li><li>${REF_HOURS} hour free for every friend who signs up with your link and answers ${REF_QUESTIONS} questions</li></ul>
- <p class="small muted">Payments go through Stripe. Cancel anytime from this page and you keep Premium until the end of the month you paid for.</p></div>`}
+ <div class="card stack"><h3>Two ways to get Pro free</h3><ul class="ticks"><li>1 day free, no card ${S.trial.day?"(used)":""}</li><li>${REF_HOURS} hour free for every friend who signs up with your link and answers ${REF_QUESTIONS} questions</li></ul>
+ <p class="small muted">Payments go through Stripe. Cancel anytime from this page and you keep Pro until the end of the month you paid for.</p></div>`}
 
 function empty(msg){return say("Nothing here yet.",esc(msg)+' You can add it under "Add content".')}
 function vManage(){const c=C(),t=ui.mtype||"mcq";
@@ -3303,8 +3303,8 @@ function askUI(){const u=usage(),left=Math.max(0,LIMITS.askPerDay-u.ask);
 
 function needPremium(title,msg){ui.upsell={title,msg};render()}
 function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
- return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><span class="pill gold" style="align-self:flex-start">Premium</span><h3 id="up-t" style="font-size:1.3rem">${esc(u.title)}</h3><p class="muted">${esc(u.msg)}</p></div></div>
- <div class="stack" style="gap:10px"><button class="btn gold lg" data-act="upsellBuy">Get Premium for one month, $${PRICE}</button>${S.trial.day?"":`<button class="btn" data-act="trialDay">Start ${TRIAL_HOURS}-hour free trial</button>`}<button class="btn ghost" data-act="upsellRefer">Refer a friend, get ${REF_HOURS} hour free</button><div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
+ return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><span class="pill gold" style="align-self:flex-start">Pro</span><h3 id="up-t" style="font-size:1.3rem">${esc(u.title)}</h3><p class="muted">${esc(u.msg)}</p></div></div>
+ <div class="stack" style="gap:10px"><button class="btn gold lg" data-act="upsellBuy">Get Pro for one month, $${PRICE}</button>${S.trial.day?"":`<button class="btn" data-act="trialDay">Start 1-day free trial</button>`}<button class="btn ghost" data-act="upsellRefer">Refer a friend, get ${REF_HOURS} hour free</button><div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
  <p class="small muted">$${PRICE} a month. Renews every month.</p></div></div>`}
 
 /* ---------- render ---------- */
@@ -3350,22 +3350,22 @@ const A={
  cardsAll(){ui.card.hideKnown=false;ui.card.i=0;render()},
  quizStart(){startQuiz(false);render()}, quizMissed(){startQuiz(true);render()},
  pick(a){const q=ui.quiz,u=usage();if(!q||q.pick!==null)return;
-  if(!pr()&&u.mcq>=LIMITS.mcqPerDay)return needPremium("You used today's "+LIMITS.mcqPerDay+" free questions.","Basic resets tomorrow. Premium gives you unlimited multiple choice right now.")
+  if(!pr()&&u.mcq>=LIMITS.mcqPerDay)return needPremium("You used today's "+LIMITS.mcqPerDay+" free questions.","Basic resets tomorrow. Pro gives you unlimited multiple choice right now.")
   const x=C().mcq.find(m=>m.id===q.ids[q.i]);q.pick=Number(a);const p=P(S.cur);const r=p.mcq[x.id]=p.mcq[x.id]||[0,0];
   if(q.pick===x.answer){r[0]++;q.score++}else r[1]++;u.mcq++;touch();save();render()},
  quizNext(){ui.quiz.i++;ui.quiz.pick=null;render();window.scrollTo(0,0)},
  printCheat(){window.print()},
- cheatLocked(){needPremium("The full cheat sheet is Premium.","Premium unlocks every section of the cheat sheet, ready to print.")},
- blanksLocked(){needPremium("More fill in the blank is Premium.","Basic gets "+LIMITS.blanks+" fill in the blank questions per course. Premium unlocks every one.")},
+ cheatLocked(){needPremium("The full cheat sheet is Pro.","Pro unlocks every section of the cheat sheet, ready to print.")},
+ blanksLocked(){needPremium("More fill in the blank is Pro.","Basic gets "+LIMITS.blanks+" fill in the blank questions per course. Pro unlocks every one.")},
  checkBlank(a){const c0=C();if(!pr()&&c0.blanks.findIndex(x=>x.id===a)>=LIMITS.blanks)return A.blanksLocked();const b=c0.blanks.find(x=>x.id===a);const v=val("bl-"+a).toLowerCase();ui.blank[a]=b.answer.toLowerCase().split("|").some(x=>x.trim()===v);if(ui.blank[a])P(S.cur).blanks[a]=1;touch();save();render()},
- saLocked(){needPremium("This problem is Premium.","Premium unlocks every problem in "+S.cur+": submit your answer, then see the full step-by-step explanation.")},
+ saLocked(){needPremium("This problem is Pro.","Pro unlocks every problem in "+S.cur+": submit your answer, then see the full step-by-step explanation.")},
  async gradeSA(a){const c=C(),item=c.sa.find(x=>x.id===a),text=val("sa-"+a);
   if(c.explain){if(!text)return toast("Type your answer first, then submit.");if(!item.free&&!pr())return A.saLocked();
    ui.busy=a;render();const r=await gradeSA(item,text);ui.busy="";ui.sa[a]={r,deep:true};touch();save();return render()}
   if(text.length<15)return toast("Write a full answer first.");
-  if(!pr()&&S.usage.sa>=LIMITS.sa)return needPremium("You used your "+LIMITS.sa+" free markings.",c.saLabel?"Premium marks unlimited problems, shows which steps you missed and gives the full worked solution.":"Premium marks unlimited short answers and shows the rubric points you missed with a model answer.")
+  if(!pr()&&S.usage.sa>=LIMITS.sa)return needPremium("You used your "+LIMITS.sa+" free markings.",c.saLabel?"Pro marks unlimited problems, shows which steps you missed and gives the full worked solution.":"Pro marks unlimited short answers and shows the rubric points you missed with a model answer.")
   ui.busy=a;render();const r=await gradeSA(item,text);ui.busy="";S.usage.sa++;ui.sa[a]={r,deep:pr()};touch();save();render()},
- mockStart(){const c=C();if(!pr())return needPremium("Mock exams are Premium only.","Get Premium to sit a full paper built like the real exam and marked at the end.")
+ mockStart(){const c=C();if(!pr())return needPremium("Mock exams are Pro only.","Get Pro to sit a full paper built like the real exam and marked at the end.")
   const tps=hasTpl(c)?c.templates.map((t,i)=>t.practice?i:-1).filter(i=>i>=0):[];ui.mock={ids:shuffle(c.mcq).slice(0,c.mockMcq||30).map(q=>q.id),sa:mockSA(c),tpl:tps.length?tps[Math.floor(Math.random()*tps.length)]:null,ans:{},result:null};render()},
  mockPick(a){const [id,i]=a.split("|");ui.mock.ans[id]=Number(i);render()},
  async mockSubmit(){const c=C(),m=ui.mock;ui.busy="mock";render();let got=0,total=m.ids.length;
@@ -3375,7 +3375,7 @@ const A={
   m.result={got,total,sa,tpl};S.usage.mock++;ui.busy="";touch();save();render();window.scrollTo(0,0)},
  mockReset(){ui.mock=null;render()},
  async gradeWork(){const work=val("g-work"),rubric=val("g-rubric"),type=val("g-type");if(work.length<80)return toast("Paste at least a paragraph of your work.");
-  if(!pr()&&S.usage.upload>=LIMITS.upload)return needPremium("You used your free upload.","Premium grades unlimited essays, slideshows and presentations against your rubric.")
+  if(!pr()&&S.usage.upload>=LIMITS.upload)return needPremium("You used your free upload.","Pro grades unlimited essays, slideshows and presentations against your rubric.")
   ui.busy="grade";render();const words=work.split(/\s+/).length;
   try{const r=await askAI("You are Professor Penguin, a fair university marker for "+C().code+". Grade this "+type+" against the rubric. If no rubric is given, use clarity, argument, evidence and structure. Reply with JSON only: {\"overall\":\"mark such as 72% or B\",\"summary\":\"3 sentences\",\"rows\":[{\"criterion\":\"\",\"mark\":\"\",\"comment\":\"\"}],\"fixes\":[\"three specific fixes\"]}.\n\nRubric:\n"+(rubric||"(none given)")+"\n\nStudent work:\n"+work.slice(0,24000),"upload");
    ui.grade={title:"Estimated mark: "+String(r.overall||"see below"),summary:String(r.summary||""),rows:(r.rows||[]).map(x=>({criterion:String(x.criterion||""),mark:String(x.mark||""),comment:String(x.comment||"")})),fixes:(r.fixes||[]).map(String)};S.usage.upload++}
@@ -3384,23 +3384,23 @@ const A={
  makePlan(){S.enrolled.forEach(code=>{const v=val("ex-"+code);if(v)S.exams[code]=v});S.hours=Number(val("t-hours"))||2;ui.plan=buildPlan();save();render()},
  askToggle(){ui.ask=!ui.ask;render();const i=document.getElementById("chat-in");if(i)i.focus()},
  async chat(){const q=val("chat-in"),u=usage();if(!q||!AI||ui.busy==="chat")return;
-  if(!pr()&&u.ask>=LIMITS.askPerDay){ui.ask=false;return needPremium("You used today's free question"+(LIMITS.askPerDay===1?"":"s")+" for Professor Penguin.","Premium lets you ask as many questions as you want.")}
+  if(!pr()&&u.ask>=LIMITS.askPerDay){ui.ask=false;return needPremium("You used today's free question"+(LIMITS.askPerDay===1?"":"s")+" for Professor Penguin.","Pro lets you ask as many questions as you want.")}
   ui.chat.push({role:"user",content:q});ui.busy="chat";document.getElementById("chat-in").value="";render();
   try{const c=C();let hist=ui.chat.slice(-12);while(hist.length&&hist[0].role!=="user")hist.shift();const msgs=hist.map((m,i)=>i===0?{role:"user",content:"You are Professor Penguin, a friendly, direct tutor for first-year university students. The student is studying "+c.code+" ("+c.name+") and also takes "+S.enrolled.join(", ")+". Topics in this course: "+[...new Set(c.mcq.map(x=>x.topic))].join(", ")+". Explain in plain words with one worked example. Keep answers under 150 words and use no markdown.\n\n"+m.content}:m);
    const r=await AI(msgs,{kind:"chat"});ui.chat.push({role:"assistant",content:r.text||""});u.ask++;save()}catch(e){ui.chat.push({role:"assistant",content:"I could not answer just now. Try again in a minute."})}
   ui.busy="";render();const i=document.getElementById("chat-in");if(i)i.focus()},
  tplOpen(a){const i=Number(a);ui.tplOpen=ui.tplOpen===i?null:i;render()},
- tplLocked(){needPremium("This statement is Premium.","Basic includes the statement of earnings. Premium unlocks all "+C().templates.length+" statements, each with a fill-in exercise graded line by line.")},
+ tplLocked(){needPremium("This statement is Pro.","Basic includes the statement of earnings. Pro unlocks all "+C().templates.length+" statements, each with a fill-in exercise graded line by line.")},
  tplGrade(a){const i=Number(a);if(i>0&&!pr())return A.tplLocked();ui.tplRes=ui.tplRes||{};ui.tplRes[i]=gradeTpl(C().templates[i].practice,"tp-"+i+"-");touch();save();render()},
  copyTpl(a){if(Number(a)>0&&!pr())return A.tplLocked();const t=C().templates[Number(a)];if(t)copy(t.body,"Layout copied.")},
  copyRef(){copy(val("ref-link"),"Link copied.")},
  fakeRef(){toast("Referral rewards are coming soon.")},
-  tryPremium(){needPremium("Try Premium","Unlimited questions, mock exams, in-depth marking with model answers, and a study plan across all your classes.")},
+  tryPremium(){needPremium("Try Pro","Unlimited questions, mock exams, in-depth marking with model answers, and a study plan across all your classes.")},
  upsellRefer(){ui.upsell=null;go("refer")},
  upsellClose(){ui.upsell=null;render()},
  upsellPlans(){ui.upsell=null;go("plans")},
  upsellBuy(){ui.upsell=null;A.subscribe()},
- async trialDay(){if(S.trial.day)return;ui.upsell=null;try{const r=await api("/api/trial",{});applyProfile(r.profile);save();render();toast("Premium is on for "+TRIAL_HOURS+" hour.")}catch(e){toast(e.message)}},
+ async trialDay(){if(S.trial.day)return;ui.upsell=null;try{const r=await api("/api/trial",{});applyProfile(r.profile);save();render();toast("Pro is on for 1 day.")}catch(e){toast(e.message)}},
   async trialWeek(){if(S.trial.week)return;ui.upsell=null;await A.checkout(true)},
   async subscribe(){ui.upsell=null;await A.checkout(false)},
   async checkout(trial){toast("Opening secure checkout...");try{const r=await api("/api/checkout",{trial:trial===true});location.href=r.url}catch(e){toast(e.message)}},

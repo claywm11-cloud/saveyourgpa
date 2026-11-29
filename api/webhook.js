@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { admin } from "./_lib/common.js";
 
 // Stripe calls this when someone pays, renews, cancels or a payment fails.
-// It is the only thing that turns Premium on or off for paying students.
+// It is the only thing that turns Pro on or off for paying students.
 export async function POST(req) {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
   const raw = await req.text();
@@ -22,7 +22,7 @@ export async function POST(req) {
     const update = {
       stripe_subscription_id: sub.id,
       renew: live && !sub.cancel_at_period_end,
-      plan_src: sub.status === "trialing" ? "7-day trial with card" : "Monthly Premium",
+      plan_src: sub.status === "trialing" ? "7-day trial with card" : "Monthly Pro",
     };
     // Paid up to the end of the current month. A day of grace for renewals is added in isPremium.
     if (live && end) update.premium_until = new Date(end * 1000).toISOString();

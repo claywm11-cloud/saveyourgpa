@@ -7,10 +7,10 @@
 | `public/index.html` | The site. It's the same as the Claude version, but it now uses real accounts, payments and Penguin |
 | `api/config.js` | Gives the browser the public Supabase settings |
 | `api/me.js` | Returns the logged-in student's plan |
-| `api/trial.js` | The free 1-hour Premium trial, once per student |
-| `api/checkout.js` | Opens Stripe Checkout for $6.99/month (or 7 days free with a card) |
+| `api/trial.js` | The free 1-day Pro trial, once per student |
+| `api/checkout.js` | Opens Stripe Checkout for $6.99/month  |
 | `api/portal.js` | Opens Stripe's billing page, where students can cancel, resume or change their card |
-| `api/webhook.js` | Stripe calls this after payments. It's the only thing that turns paid Premium on or off |
+| `api/webhook.js` | Stripe calls this after payments. It's the only thing that turns paid Pro on or off |
 | `api/penguin.js` | Professor Penguin. It calls the Anthropic API and enforces daily limits on the server |
 | `supabase/schema.sql` | Database tables and security rules. Run it once |
 | `.env.example` | Every secret the site needs and where to find each one |
@@ -35,7 +35,7 @@ Students log in with their @mylaurier.ca email and a 6-digit code. There are no 
 
 ### Step 3: Stripe (payments)
 1. Go to stripe.com and create an account. Stay in **Test mode** for now.
-2. Go to **Product catalogue**, then **Add product**: "SaveYourGPA Premium", $6.99 CAD, recurring monthly. Copy the **price ID** (`price_...`) into `STRIPE_PRICE_ID`.
+2. Go to **Product catalogue**, then **Add product**: "SaveYourGPA Pro", $6.99 CAD, recurring monthly. Copy the **price ID** (`price_...`) into `STRIPE_PRICE_ID`.
 3. Go to **Developers**, then **API keys**, and copy the secret key into `STRIPE_SECRET_KEY`.
 4. Go to **Developers**, then **Webhooks**, then **Add endpoint**, and enter `https://saveyourgpa.ca/api/webhook`. Choose these events:
    `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.
@@ -52,7 +52,7 @@ Students log in with their @mylaurier.ca email and a 6-digit code. There are no 
 - **Legal pages:** you need a privacy policy, terms and a refund policy.
 
 ## Daily Penguin limits (edit in `api/penguin.js`)
-| | Free | Premium |
+| | Free | Pro |
 |---|---|---|
 | Chat questions | 1 | 150 |
 | Short-answer marking | 5 | 150 |
@@ -60,6 +60,6 @@ Students log in with their @mylaurier.ca email and a 6-digit code. There are no 
 | Drafting course content | 2 | 20 |
 
 ## Known gaps (next steps)
-- All course content, including Premium content, is still inside `index.html`. Anyone technical can read it in the page source. The fix is to serve Premium content from the server.
+- All course content, including Pro content, is still inside `index.html`. Anyone technical can read it in the page source. The fix is to serve Pro content from the server.
 - Referral rewards aren't wired up yet. The page says they're coming soon.
 - The "Add content" builder is visible to every student. It should be limited to your account.

@@ -1,18 +1,18 @@
 import { json, getUser, publicProfile, isPremium } from "./_lib/common.js";
 
-const TRIAL_HOURS = 1;
+const TRIAL_HOURS = 24;
 
-// The free 1-hour Premium trial, once per student.
+// The free 1-day Pro trial, once per student.
 export async function POST(req) {
   const me = await getUser(req);
   if (!me) return json({ error: "Sign in first." }, 401);
   const p = me.profile;
   if (p.trial_used) return json({ error: "You already used your free trial." }, 400);
-  if (isPremium(p)) return json({ error: "You already have Premium." }, 400);
+  if (isPremium(p)) return json({ error: "You already have Pro." }, 400);
   const until = new Date(Date.now() + TRIAL_HOURS * 3600e3).toISOString();
   const { data, error } = await me.db
     .from("profiles")
-    .update({ trial_used: true, premium_until: until, plan_src: `${TRIAL_HOURS}-hour free trial`, renew: false })
+    .update({ trial_used: true, premium_until: until, plan_src: "1-day free trial", renew: false })
     .eq("id", p.id)
     .eq("trial_used", false)
     .select()
