@@ -2978,8 +2978,9 @@ async function afterLogin(session){const u=session.user;
   const old=S;S=fresh();
   if(st.data&&st.data.data)applyCloud(st.data.data);
   else if(old.user&&old.user.email===u.email)applyCloud(old);
-  S.user={id:u.id,email:u.email,name:(me.profile&&me.profile.name)||(old.user&&old.user.name)||u.email.split("@")[0]};
-  applyProfile(me.profile);ui.picking=!S.enrolled.length;save();if(!ui.picking&&takeProFlag()){location.hash="plans"}render()}
+  S.user={id:u.id,email:u.email,hasPw:!!(u.user_metadata&&u.user_metadata.has_password),name:(me.profile&&me.profile.name)||(old.user&&old.user.name)||u.email.split("@")[0]};
+  applyProfile(me.profile);ui.picking=!S.enrolled.length;ui.loginMode=null;
+  try{ui.pwPrompt=!S.user.hasPw&&!localStorage.getItem("syg-pw-skip-"+u.id)}catch(e){ui.pwPrompt=!S.user.hasPw}save();if(!ui.picking&&takeProFlag()){location.hash="plans"}render()}
 function takeProFlag(){try{if(localStorage.getItem("syg-want-pro")){localStorage.removeItem("syg-want-pro");return true}}catch(e){}return false}
 async function boot(){
   try{const cfg=await(await fetch("/api/config")).json();sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey)}
@@ -3066,13 +3067,17 @@ function landing(){const b=DEFAULT.BU111;
   <div class="card stack signup" id="signup">
    <h3>${ui.wantPro?"Log in to start your free Pro day":"Start free with your Laurier email"}</h3>
    ${ui.wantPro&&!ui.otp?`<p class="small muted">Pro is free for 24 hours, no card needed. Log in with your Laurier email and we will take you straight to it.</p>`:""}
-   ${ui.otp?"":`<label>First name<input data-keep id="in-name" autocomplete="given-name" placeholder="Alex"></label>`}
+   ${ui.otp||ui.loginMode==="pw"?"":`<label>First name<input data-keep id="in-name" autocomplete="given-name" placeholder="Alex"></label>`}
    ${ui.otp?"":`<label>Laurier email<input data-keep id="in-email" type="email" autocomplete="email" placeholder="you@${SCHOOL_DOMAIN}"></label>`}
+   ${!ui.otp&&ui.loginMode==="pw"?`<label>Password<input data-keep id="in-pass" type="password" autocomplete="current-password"></label>`:""}
    ${ui.otp?`<p>We sent a login link to <strong>${esc(ui.otp.email)}</strong>. Open it on this device to start studying. Check your junk folder if it isn't there in a minute.</p>`:""}
    ${ui.err?`<p class="pill bad">${esc(ui.err)}</p>`:""}
    ${ui.otp?`<button class="btn sm ghost" data-act="otpBack">Use a different email or send it again</button>`
-   :`<button class="btn gold lg" data-act="signin" ${ui.busy==="otp"?"disabled":""}>${ui.busy==="otp"?"Sending code...":"Start studying"}</button>`}
-   <p class="small muted">No password. We email you a login link, and your progress saves to your account.</p></div></div>
+   :ui.loginMode==="pw"?`<button class="btn gold lg" data-act="pwLogin" ${ui.busy==="otp"?"disabled":""}>${ui.busy==="otp"?"Logging in...":"Log in"}</button>
+   <button class="btn sm ghost" data-act="loginMode" data-a="link">New here or forgot your password? Email me a link</button>`
+   :`<button class="btn gold lg" data-act="signin" ${ui.busy==="otp"?"disabled":""}>${ui.busy==="otp"?"Sending link...":"Start studying"}</button>
+   <button class="btn sm ghost" data-act="loginMode" data-a="pw">Already set a password? Log in with it</button>
+   <p class="small muted">We email you a login link. After your first login you can set a password, and your progress saves to your account.</p>`}</div></div>
  <div class="stack" style="align-items:center;gap:0"><div class="stage">${penguin(220)}
    <div class="floaty f1" aria-hidden="true"><span class="pill good">Correct</span><span>Margin call: $560</span></div>
    <div class="floaty f2" aria-hidden="true"><div class="ring" style="--p:82"><div>82%</div></div><span>Exam readiness<small>BU111</small></span></div>
@@ -3272,6 +3277,7 @@ function vRefer(){const ok=S.refs.filter(r=>r.answered>=REF_QUESTIONS).length;co
  <p class="small muted">Referral rewards switch on soon. Your link already works, so friends who join now will count.</p></div>`}
 
 function vPlans(){return `<h2>Plans</h2>${pr()?say("Pro version",S.billing?"<button class=\"btn sm ghost\" data-act=\"billing\">Manage or cancel</button>":""):say("You are on Basic.","Try Pro free for a day. No card needed.")}
+ <div class="card row between"><span class="muted">Logged in as <strong>${esc(S.user.email)}</strong></span><button class="btn sm ghost" data-act="pwOpen">${S.user.hasPw?"Change password":"Set a password"}</button></div>
  ${planCards(true)}
  <div class="card stack"><h3>Two ways to get Pro free</h3><ul class="ticks"><li>1 day free, no card ${S.trial.day?"(used)":""}</li><li>${REF_HOURS} hour free for every friend who signs up with your link and answers ${REF_QUESTIONS} questions</li></ul>
  <p class="small muted">Payments go through Stripe. Cancel anytime from this page and you keep Pro until the end of the month you paid for.</p></div>`}
@@ -3304,6 +3310,11 @@ function askUI(){const u=usage(),left=Math.max(0,LIMITS.askPerDay-u.ask);
  :'<p class="muted">The chat needs the AI connection, which is not available in this view. It turns on once the live site has its AI key.</p>'}</div>`}
 
 function needPremium(title,msg){ui.upsell={title,msg};render()}
+function pwUI(){if(!ui.pwPrompt||ui.upsell)return"";const ch=S.user.hasPw;
+ return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="pw-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><h3 id="pw-t" style="font-size:1.3rem">${ch?"Change your password":"Set a password"}</h3><p class="muted">${ch?"Pick a new password for "+esc(S.user.email)+".":"Then you can log in on any device with your email and password, no email link needed."}</p></div></div>
+ <label>${ch?"New password":"Password"}<input id="pw-new" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
+ ${ui.pwErr?`<p class="pill bad">${esc(ui.pwErr)}</p>`:""}
+ <div class="row between"><button class="btn gold" data-act="savePw" ${ui.busy==="pw"?"disabled":""}>${ui.busy==="pw"?"Saving...":"Save password"}</button><button class="btn sm ghost" data-act="pwSkip">${ch?"Cancel":"Not now"}</button></div></div></div>`}
 function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
  return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><span class="pill gold" style="align-self:flex-start">Pro</span><h3 id="up-t" style="font-size:1.3rem">${esc(u.title)}</h3><p class="muted">${esc(u.msg)}</p></div></div>
  <div class="stack" style="gap:10px"><button class="btn gold lg" data-act="upsellBuy">Get Pro for one month, $${PRICE}</button>${S.trial.day?"":`<button class="btn" data-act="trialDay">Start 1-day free trial</button>`}<button class="btn ghost" data-act="upsellRefer">Refer a friend, get ${REF_HOURS} hour free</button><div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
@@ -3313,7 +3324,7 @@ function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
 function render(){const keep={};document.querySelectorAll("[data-keep]").forEach(e=>keep[e.id]=e.value);
  const app=document.getElementById("app");let html;
  if(!S.user)html=landing();else if(!S.enrolled.length||ui.picking)html=pickCourses();
- else{if(!S.courses[S.cur])S.cur=S.enrolled[0];const v={home:vHome,cheat:vCheat,notes:vNotes,templates:vTemplates,cards:vCards,quiz:vQuiz,blanks:vBlanks,written:vWritten,mock:vMock,grade:vGrade,tutor:vTutor,refer:vRefer,plans:vPlans,manage:vManage}[(route()==="grade"&&C().noGrade)||(route()==="templates"&&!hasTpl(C()))||(route()==="cheat"&&!C().cheat)?"home":route()];html=shell(v())+askUI()+upsellUI()}
+ else{if(!S.courses[S.cur])S.cur=S.enrolled[0];const v={home:vHome,cheat:vCheat,notes:vNotes,templates:vTemplates,cards:vCards,quiz:vQuiz,blanks:vBlanks,written:vWritten,mock:vMock,grade:vGrade,tutor:vTutor,refer:vRefer,plans:vPlans,manage:vManage}[(route()==="grade"&&C().noGrade)||(route()==="templates"&&!hasTpl(C()))||(route()==="cheat"&&!C().cheat)?"home":route()];html=shell(v())+askUI()+upsellUI()+pwUI()}
  app.innerHTML=html+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:"");
  for(const id in keep){const e=document.getElementById(id);if(e&&id)e.value=keep[id]}
  const log=document.getElementById("ask-log");if(log)log.scrollTop=log.scrollHeight}
@@ -3334,6 +3345,18 @@ const A={
    if(error||!data.session){ui.err="That code didn't work. Check it, or go back and send a new one.";return render()}
    ui.otp=null;try{await afterLogin(data.session)}catch(e){toast("Logged in, but your account didn't load. Refresh the page.")}},
   otpBack(){ui.otp=null;ui.err="";render()},
+  loginMode(a){ui.loginMode=a;ui.err="";render();const e=document.getElementById(a==="pw"?"in-pass":"in-name");if(e)e.focus()},
+  async pwLogin(){if(!sb)return toast("Still connecting. Try again in a second.");const email=val("in-email").toLowerCase(),pw=(document.getElementById("in-pass")||{}).value||"";
+   if(!email||!pw){ui.err="Enter your email and password.";return render()}
+   ui.err="";ui.busy="otp";render();const{data,error}=await sb.auth.signInWithPassword({email,password:pw});ui.busy="";
+   if(error||!data.session){ui.err="Wrong email or password. If you haven't set a password yet, use the email link instead.";return render()}
+   try{await afterLogin(data.session)}catch(e){toast("Logged in, but your account didn't load. Refresh the page.")}},
+  pwOpen(){ui.pwPrompt=true;ui.pwErr="";render();const e=document.getElementById("pw-new");if(e)e.focus()},
+  pwSkip(){ui.pwPrompt=false;ui.pwErr="";try{localStorage.setItem("syg-pw-skip-"+S.user.id,"1")}catch(e){}render()},
+  async savePw(){const pw=(document.getElementById("pw-new")||{}).value||"";if(pw.length<8){ui.pwErr="Use at least 8 characters.";return render()}
+   ui.pwErr="";ui.busy="pw";render();const{error}=await sb.auth.updateUser({password:pw,data:{has_password:true}});ui.busy="";
+   if(error){ui.pwErr=/reauth|recent/i.test(error.message)?"For security, log out and log back in with an email link, then set your password.":/weak|pwned|leak/i.test(error.message)?"That password is too easy to guess. Try a longer one.":"Couldn't save it. "+error.message;return render()}
+   S.user.hasPw=true;ui.pwPrompt=false;save();render();toast("Password saved. You can log in with it on any device.")},
   async signout(){clearTimeout(pushT);if(S.user&&S.user.id)await pushCloud();try{await sb.auth.signOut()}catch(e){}S=fresh();try{localStorage.removeItem(KEY)}catch(e){}location.hash="home";render()},
  enrol(a){const i=S.enrolled.indexOf(a);if(i<0)S.enrolled.push(a);else S.enrolled.splice(i,1);save();render()},
  doneEnrol(){ui.picking=false;if(!S.enrolled.includes(S.cur))S.cur=S.enrolled[0];save();if(takeProFlag())return go("plans");go("home")},
@@ -3437,7 +3460,7 @@ function copy(text,msg){try{navigator.clipboard.writeText(text).then(()=>toast(m
 
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el||el.disabled)return;const f=A[el.dataset.act];if(f)f(el.dataset.a)});
 document.addEventListener("change",e=>{if(e.target.id==="g-file"&&e.target.files[0]){const rd=new FileReader();rd.onload=()=>{const w=document.getElementById("g-work");if(w)w.value=String(rd.result)};rd.readAsText(e.target.files[0])}});
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="in-email")A.signin();if(e.key==="Enter"&&e.target.id==="in-code")A.verify();if(e.key==="Enter"&&e.target.id==="chat-in")A.chat();if(e.key==="Escape"&&ui.upsell)A.upsellClose()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="in-email")A.signin();if(e.key==="Enter"&&e.target.id==="in-pass")A.pwLogin();if(e.key==="Enter"&&e.target.id==="pw-new")A.savePw();if(e.key==="Enter"&&e.target.id==="chat-in")A.chat();if(e.key==="Escape"&&ui.upsell)A.upsellClose()});
 window.addEventListener("hashchange",render);
 render();
 boot();
