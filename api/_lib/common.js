@@ -29,6 +29,11 @@ export const isPremium = (p) =>
 // Toronto date, so "today" resets at midnight for Laurier students.
 export const torontoDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
+// Accounts that can see the Admin page and the content editor.
+const ADMINS = (process.env.ADMIN_EMAILS || "meis3042@mylaurier.ca")
+  .toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+export const isAdmin = (p) => !!(p && ADMINS.includes(String(p.email).toLowerCase()));
+
 export const publicProfile = (p) =>
   p && {
     name: p.name,
@@ -39,4 +44,5 @@ export const publicProfile = (p) =>
     trial_used: p.trial_used,
     card_trial_used: p.card_trial_used,
     has_billing: !!p.stripe_customer_id,
+    is_admin: isAdmin(p),
   };

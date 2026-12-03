@@ -282,8 +282,8 @@ textarea.work{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;f
 const LIMITS={mcqPerDay:15,sa:3,upload:1,askPerDay:1,blanks:10};   // mock exams are Pro only   // Basic plan limits
 const PRICE="6.99";
 const SCHOOL_DOMAIN="mylaurier.ca";
-const REF_QUESTIONS=10;      // questions a referred friend must answer to count
-const REF_HOURS=1, TRIAL_HOURS=24; // Pro hours per referred friend, and for the free trial
+const REF_MINUTES=30;        // minutes of Pro per friend who signs up with your link
+const TRIAL_HOURS=24;        // free trial length
 
 /* ---------- course outline ---------- */
 // Course content is loaded from the server (/api/content) after login.
@@ -303,10 +303,11 @@ function save(){try{const custom={};for(const k in S.courses)if(!DEFAULT[k])cust
 function cloudData(){const custom={};for(const k in S.courses)if(!DEFAULT[k])custom[k]=S.courses[k];return{enrolled:S.enrolled,cur:S.cur,prog:S.prog,streak:S.streak,exams:S.exams,hours:S.hours,usage:S.usage,refs:S.refs,custom}}
 async function pushCloud(){try{await sb.from("user_state").upsert({user_id:S.user.id,data:cloudData(),updated_at:new Date().toISOString()})}catch(e){}}
 function applyCloud(d){for(const k of["enrolled","cur","prog","streak","exams","hours","usage","refs"])if(d[k]!=null)S[k]=d[k];if(d.custom)for(const k in d.custom)S.courses[k]=d.custom[k];S.enrolled=S.enrolled.filter(k=>S.courses[k]);if(S.cur&&!S.courses[S.cur])S.cur=S.enrolled[0]||null}
-function applyProfile(p){if(!p)return;S.plan={until:p.premium_until?Date.parse(p.premium_until):0,src:p.plan_src||"",renew:!!p.renew};S.trial={day:!!p.trial_used,week:!!p.card_trial_used};S.billing=!!p.has_billing}
+function applyProfile(p){if(!p)return;S.plan={until:p.premium_until?Date.parse(p.premium_until):0,src:p.plan_src||"",renew:!!p.renew};S.trial={day:!!p.trial_used,week:!!p.card_trial_used};S.billing=!!p.has_billing;S.isAdmin=!!p.is_admin}
 async function api(path,body){const{data}=await sb.auth.getSession();const tok=data.session&&data.session.access_token;
   const r=await fetch(path,{method:body===undefined?"GET":"POST",headers:{"content-type":"application/json",authorization:"Bearer "+(tok||"")},body:body===undefined?undefined:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||"Something went wrong. Try again.");e.status=r.status;throw e}return j}
+async function claimReferral(){let code=null;try{code=localStorage.getItem("syg-ref");localStorage.removeItem("syg-ref")}catch(e){}if(code){try{await api("/api/referral",{code})}catch(e){}}}
 async function loadContent(){const r=await api("/api/content");DEFAULT=r.courses;for(const k in DEFAULT)S.courses[k]=DEFAULT[k];ui.contentReady=true;ui.contentPro=!!r.pro}
 async function refreshContentIfPlanChanged(){if(ui.contentReady&&ui.contentPro!==premium()){try{await loadContent();render()}catch(e){}}}
 async function afterLogin(session){const u=session.user;
@@ -315,7 +316,7 @@ async function afterLogin(session){const u=session.user;
   if(st.data&&st.data.data)applyCloud(st.data.data);
   else if(old.user&&old.user.email===u.email)applyCloud(old);
   S.user={id:u.id,email:u.email,hasPw:!!(u.user_metadata&&u.user_metadata.has_password),name:(me.profile&&me.profile.name)||(old.user&&old.user.name)||u.email.split("@")[0]};
-  applyProfile(me.profile);try{await loadContent()}catch(e){ui.contentErr=true}ui.picking=!S.enrolled.length;ui.loginMode=null;
+  applyProfile(me.profile);try{await loadContent()}catch(e){ui.contentErr=true}claimReferral();ui.picking=!S.enrolled.length;ui.loginMode=null;
   try{ui.pwPrompt=!S.user.hasPw&&!localStorage.getItem("syg-pw-skip-"+u.id)}catch(e){ui.pwPrompt=!S.user.hasPw}save();if(!ui.picking&&takeProFlag()){location.hash="plans"}render()}
 function takeProFlag(){try{if(localStorage.getItem("syg-want-pro")){localStorage.removeItem("syg-want-pro");return true}}catch(e){}return false}
 async function boot(){
@@ -382,7 +383,7 @@ const say=(title,body,size)=>`<div class="say">${penguin(size||70)}<div class="b
 const logo=`<a class="logo" href="#home">${penguin(34)}<span>Save<b>Your</b><i>GPA</i></span></a>`;
 
 /* ---------- views ---------- */
-const TABS=[["home","Home"],["notes","Notes"],["cheat","Cheat sheet"],["templates","Statements"],["cards","Flashcards"],["quiz","Multiple choice"],["blanks","Fill in the blank"],["written","Short answers"],["mock","Mock exam"],["grade","Get work graded"],["tutor","Study plan"],["refer","Refer friends"],["plans","Plans"],["manage","Add content"]];
+const TABS=[["home","Home"],["notes","Notes"],["cheat","Cheat sheet"],["templates","Statements"],["cards","Flashcards"],["quiz","Multiple choice"],["blanks","Fill in the blank"],["written","Short answers"],["mock","Mock exam"],["grade","Get work graded"],["tutor","Study plan"],["refer","Refer friends"],["plans","Plans"],["manage","Add content"],["admin","Admin"]];
 const route=()=>{const r=(location.hash||"#home").slice(1);return TABS.some(t=>t[0]===r)?r:"home"};
 
 function planCards(inApp){const cc=inApp&&S.courses[S.cur]||{},ng=!!cc.noGrade,tp=hasTpl(cc),ex=!!cc.explain,nf=(cc.sa||[]).filter(x=>x.free).length;return `<div class="plans">
@@ -402,6 +403,7 @@ function landing(){const b=DEFAULT.BU111;
   <p class="muted" style="font-size:1.12rem;max-width:34em">Practice questions, notes and mock exams built course by course. Professor Penguin marks your short answers and tells you exactly what to fix.</p>
   <div class="card stack signup" id="signup">
    <h3>${ui.wantPro?"Log in to start your free Pro day":"Start free with your Laurier email"}</h3>
+   ${(ui.invited||(()=>{try{return !!localStorage.getItem("syg-ref")}catch(e){return false}})())&&!ui.otp&&!ui.wantPro?`<p class="pill good" style="align-self:flex-start">A friend invited you to SaveYourGPA</p>`:""}
    ${ui.wantPro&&!ui.otp?`<p class="small muted">Pro is free for 24 hours, no card needed. Log in with your Laurier email and we will take you straight to it.</p>`:""}
    ${ui.otp||ui.loginMode==="pw"?"":`<label>First name<input data-keep id="in-name" autocomplete="given-name" placeholder="Alex"></label>`}
    ${ui.otp?"":`<label>Laurier email<input data-keep id="in-email" type="email" autocomplete="email" placeholder="you@${SCHOOL_DOMAIN}"></label>`}
@@ -436,7 +438,7 @@ function pickCourses(){return `<div class="top"><div class="wrap">${logo}</div><
 function shell(body){const r=route(),pr=premium();
  return `<div class="top"><div class="wrap">${logo}
   <div class="courses" aria-label="Your courses">${S.enrolled.map(c=>`<button class="chip ${c===S.cur?"on":""}" data-act="course" data-a="${esc(c)}">${esc(c)}</button>`).join("")}<button class="chip" data-act="addCourse" aria-label="Add or drop courses">+</button></div>
-  ${pr?`<span class="pill gold">Pro, ${S.plan.renew?"renews "+new Date(S.plan.until).toLocaleDateString("en-CA",{month:"short",day:"numeric"}):timeLeft()}</span>`:`<button class="btn gold sm" data-act="tryPremium">Try Pro</button>`}
+  ${pr?`<span class="pill gold">Pro version${S.plan.renew?"":", "+timeLeft()}</span>`:`<button class="btn gold sm" data-act="tryPremium">Try Pro</button>`}
   <button class="btn ghost sm" data-act="signout">Sign out</button></div>
   <nav class="tabs">${tabsFor(C()).map(t=>`${t[0]===(C().noGrade?"tutor":"grade")?'<span class="tabsep" aria-hidden="true"></span>':""}<button class="tab ${t[0]===r?"on":""}" data-act="go" data-a="${t[0]}" ${t[0]===r?'aria-current="page"':""}>${t[1]}</button>`).join("")}</nav></div>
  <div class="wrap"><main class="stack">${body}</main></div>${footer()}`}
@@ -457,7 +459,7 @@ function vHome(){const c=C(),rd=readiness(S.cur),tp=topics(S.cur),u=usage(),ex=e
 const pr=premium;
 const saName=c=>(c&&c.saLabel)||"Short answers";
 const hasTpl=c=>!!(c&&c.templates&&c.templates.length);
-const tabsFor=c=>TABS.filter(t=>!(t[0]==="grade"&&c.noGrade)&&!(t[0]==="templates"&&!hasTpl(c))&&!(t[0]==="cheat"&&!c.cheat)).map(t=>t[0]==="written"?["written",saName(c)]:t[0]==="plans"?["plans",pr()?"My plan":"Try Pro"]:t);
+const tabsFor=c=>TABS.filter(t=>!((t[0]==="admin"||t[0]==="manage")&&!S.isAdmin)&&!(t[0]==="grade"&&c.noGrade)&&!(t[0]==="templates"&&!hasTpl(c))&&!(t[0]==="cheat"&&!c.cheat)).map(t=>t[0]==="written"?["written",saName(c)]:t[0]==="plans"?["plans",pr()?"My plan":"Try Pro"]:t);
 const ledger=t=>`<pre class="ledger">${esc(t)}</pre>`;
 const saQ=x=>`<p style="font-weight:600;flex:1;min-width:240px;white-space:pre-line">${esc(x.q)}</p>`;
 function timeLeft(){const ms=S.plan.until-Date.now();if(ms>=2*DAY)return Math.ceil(ms/DAY)+" days left";if(ms>=36e5)return Math.ceil(ms/36e5)+" hours left";return Math.max(1,Math.ceil(ms/6e4))+" min left"}
@@ -605,17 +607,38 @@ function vTutor(){if(!pr())return `<h2>Study plan</h2>${say("This one is Pro.","
  ${ui.plan?`<div class="card tablewrap"><table><tr><th>Day</th><th>30-minute blocks</th></tr>${ui.plan.map(r=>`<tr><td style="white-space:nowrap"><strong>${esc(r.label)}</strong></td><td>${r.tasks.map(t=>`<div><span class="pill">${esc(t.code)}</span> ${esc(t.what)}</div>`).join("")}</td></tr>`).join("")}</table></div>`:""}
  <div class="card row between"><div><h3>Stuck on something?</h3><p class="muted small">Ask about any concept in your courses.</p></div><button class="btn gold" data-act="askToggle">Ask Professor Penguin</button></div>`}
 
-function refCode(){let h=0;for(const ch of S.user.email)h=(h*31+ch.charCodeAt(0))>>>0;return h.toString(36).slice(0,6)}
-function vRefer(){const ok=S.refs.filter(r=>r.answered>=REF_QUESTIONS).length;const link="https://saveyourgpa.ca/r/"+refCode();const hr=n=>n+" hour"+(n===1?"":"s");
- return `<h2>Refer friends, get free Pro</h2>${say("Every friend is "+hr(REF_HOURS)+" of Pro.","Each friend who signs up with your link and answers "+REF_QUESTIONS+" questions adds "+hr(REF_HOURS)+" of Pro to your account. There is no limit, and the hours stack.")}
- <div class="card stack"><label>Your link<input id="ref-link" readonly value="${esc(link)}"></label><div class="row"><button class="btn" data-act="copyRef">Copy link</button><span class="pill gold">${hr(ok*REF_HOURS)} of Pro earned</span><span class="pill">${ok} friend${ok===1?"":"s"} referred</span></div></div>
- <div class="card stack"><h3>Your referrals</h3>${S.refs.length?`<div class="tablewrap"><table><tr><th>Friend</th><th>Questions answered</th><th>Status</th><th>You earned</th></tr>${S.refs.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.answered}</td><td><span class="pill ${r.answered>=REF_QUESTIONS?"good":""}">${r.answered>=REF_QUESTIONS?"Counted":"Signed up"}</span></td><td>${r.answered>=REF_QUESTIONS?hr(REF_HOURS):"Nothing yet"}</td></tr>`).join("")}</table></div>`:'<p class="muted">No one has used your link yet.</p>'}
- <p class="small muted">Referral rewards switch on soon. Your link already works, so friends who join now will count.</p></div>`}
+function vRefer(){const d=ui.refData;
+ if(!d){if(!ui.refLoading){ui.refLoading=true;api("/api/referral").then(x=>{ui.refData=x;ui.refLoading=false;render()}).catch(()=>{ui.refData={error:true};ui.refLoading=false;render()})}
+  return `<h2>Refer friends, get free Pro</h2>${say("Loading your link...","One second.")}`}
+ if(d.error||!d.code)return `<h2>Refer friends, get free Pro</h2>${say("Couldn't load your link.","Refresh the page and try again.")}`;
+ const link=location.origin+"/r/"+d.code,n=d.friends.length,mins=m=>m>=60&&m%60===0?(m/60)+" hour"+(m===60?"":"s"):m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+" minutes";
+ return `<h2>Refer friends, get free Pro</h2>${say("Every friend is "+mins(REF_MINUTES)+" of Pro.","Send your link to friends at Laurier. Every friend who signs up with it adds "+mins(REF_MINUTES)+" of Pro to your account right away. There is no limit, and it stacks.")}
+ <div class="card stack"><label>Your link<input id="ref-link" readonly value="${esc(link)}"></label><div class="row"><button class="btn" data-act="copyRef">Copy link</button><span class="pill gold">${mins(d.totalMinutes)} of Pro earned</span><span class="pill">${n} friend${n===1?"":"s"} joined</span></div></div>
+ <div class="card stack"><h3>Your referrals</h3>${n?`<div class="tablewrap"><table><tr><th>Friend</th><th>Joined</th><th>You earned</th></tr>${d.friends.map(r=>`<tr><td>${esc(r.name)}</td><td>${new Date(r.date).toLocaleDateString("en-CA",{month:"short",day:"numeric"})}</td><td><span class="pill good">${mins(r.minutes)}</span></td></tr>`).join("")}</table></div>`:'<p class="muted">No one has used your link yet. Share it in your class group chats.</p>'}
+ <p class="small muted">Only new accounts count, and each friend counts once.</p></div>`}
+
+function vAdmin(){const d=ui.admin;
+ if(!d||ui.adminStale){if(!ui.adminLoading){ui.adminLoading=true;ui.adminStale=false;api("/api/admin").then(x=>{ui.admin=x;ui.adminLoading=false;render()}).catch(e=>{ui.admin={error:e.message};ui.adminLoading=false;render()})}
+  if(!d)return `<h2>Admin</h2>${say("Loading your numbers...","One second.")}`}
+ if(d.error)return `<h2>Admin</h2>${say("Couldn't load the numbers.",esc(d.error))}`;
+ const tile=(n,l,s)=>`<div class="card stack" style="gap:2px"><span style="font:600 1.9rem var(--display)">${n}</span><span class="muted small">${l}</span>${s?`<span class="small">${s}</span>`:""}</div>`;
+ const $=n=>"$"+Number(n||0).toFixed(2);
+ const days=Object.entries(d.signups),max=Math.max(1,...days.map(x=>x[1]));
+ const bars=`<div style="display:flex;align-items:flex-end;gap:3px;height:120px">${days.map(([k,v])=>`<div title="${esc(k)}: ${v}" style="flex:1;background:${v?"var(--blue)":"var(--line)"};height:${Math.max(3,v/max*100)}%;border-radius:4px 4px 0 0"></div>`).join("")}</div><div class="row between small muted"><span>${esc(days[0][0])}</span><span>Today</span></div>`;
+ const cs=Object.entries(d.courses).sort((a,b)=>b[1]-a[1]),cmax=Math.max(1,...cs.map(x=>x[1]));
+ const m=d.money||{};
+ return `<div class="row between"><h2>Admin</h2><button class="btn sm ghost" data-act="adminRefresh">Refresh</button></div>
+ <div class="grid">${tile(d.users,"Total users",d.newToday+" today, "+d.new7+" this week")}${tile(d.active7,"Active this week","Saved progress in the last 7 days")}${tile(d.paying,"Paying for Pro",(d.proNow-d.paying)+" more on a trial or referral")}${tile(d.referrals,"Friends referred","")}</div>
+ <div class="card stack"><h3>Money ${m.live===false?'<span class="pill">Stripe test mode</span>':m.live?'<span class="pill good">Live</span>':""}</h3>${m.error?`<p class="muted">${esc(m.error)}</p>`:`<div class="grid">${tile($(m.mrr),"Monthly recurring revenue",m.activeSubs+" active subscription"+(m.activeSubs===1?"":"s"))}${tile($(m.last30),"Collected, last 30 days",m.refunds30?$(m.refunds30)+" refunded":"No refunds")}</div><p class="small muted">Before Stripe's fees (about 2.9% + 30¢ a charge). Payouts and details are in your Stripe dashboard.</p>`}</div>
+ <div class="card stack"><h3>Sign-ups, last 30 days</h3>${bars}</div>
+ <div class="card stack"><h3>Courses students picked</h3>${cs.length?cs.map(([k,v])=>`<div class="row" style="gap:10px;flex-wrap:nowrap"><span style="width:70px;font-weight:600">${esc(k)}</span><div style="flex:1;background:var(--soft);border-radius:6px;height:14px"><div style="width:${v/cmax*100}%;background:var(--gold);height:100%;border-radius:6px"></div></div><span style="width:30px;text-align:right">${v}</span></div>`).join(""):'<p class="muted">No one has picked courses yet.</p>'}</div>
+ <div class="card stack"><h3>Professor Penguin, last 30 days</h3><div class="grid">${tile(d.ai.chat||0,"Questions asked","")}${tile(d.ai.grade||0,"Answers marked","")}${tile(d.ai.upload||0,"Uploads graded","")}</div><p class="small muted">Your exact AI bill is in the Anthropic console under Billing.</p></div>
+ <div class="card stack"><h3>Newest users</h3>${d.recent.length?`<div class="tablewrap"><table><tr><th>Name</th><th>Email</th><th>Joined</th><th>Plan</th></tr>${d.recent.map(u=>`<tr><td>${esc(u.name||"")}</td><td>${esc(u.email)}</td><td>${new Date(u.joined).toLocaleDateString("en-CA",{month:"short",day:"numeric"})}</td><td><span class="pill ${u.plan==="Basic"?"":u.plan==="Paying"?"good":"gold"}">${esc(u.plan)}</span></td></tr>`).join("")}</table></div>`:'<p class="muted">No users yet.</p>'}</div>`}
 
 function vPlans(){return `<h2>Plans</h2>${pr()?say("Pro version",S.billing?"<button class=\"btn sm ghost\" data-act=\"billing\">Manage or cancel</button>":""):say("You are on Basic.","Try Pro free for a day. No card needed.")}
  <div class="card row between"><span class="muted">Logged in as <strong>${esc(S.user.email)}</strong></span><button class="btn sm ghost" data-act="pwOpen">${S.user.hasPw?"Change password":"Set a password"}</button></div>
  ${planCards(true)}
- <div class="card stack"><h3>Two ways to get Pro free</h3><ul class="ticks"><li>1 day free, no card ${S.trial.day?"(used)":""}</li><li>${REF_HOURS} hour free for every friend who signs up with your link and answers ${REF_QUESTIONS} questions</li></ul>
+ <div class="card stack"><h3>Two ways to get Pro free</h3><ul class="ticks"><li>1 day free, no card ${S.trial.day?"(used)":""}</li><li>30 minutes free for every friend who signs up with your link</li></ul>
  <p class="small muted">Payments go through Stripe. Cancel anytime from this page and you keep Pro until the end of the month you paid for.</p></div>`}
 
 function empty(msg){return say("Nothing here yet.",esc(msg)+' You can add it under "Add content".')}
@@ -653,14 +676,14 @@ function pwUI(){if(!ui.pwPrompt||ui.upsell)return"";const ch=S.user.hasPw;
  <div class="row between"><button class="btn gold" data-act="savePw" ${ui.busy==="pw"?"disabled":""}>${ui.busy==="pw"?"Saving...":"Save password"}</button><button class="btn sm ghost" data-act="pwSkip">${ch?"Cancel":"Not now"}</button></div></div></div>`}
 function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
  return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><span class="pill gold" style="align-self:flex-start">Pro</span><h3 id="up-t" style="font-size:1.3rem">${esc(u.title)}</h3><p class="muted">${esc(u.msg)}</p></div></div>
- <div class="stack" style="gap:10px"><button class="btn gold lg" data-act="upsellBuy">Get Pro for one month, $${PRICE}</button>${S.trial.day?"":`<button class="btn" data-act="trialDay">Start 1-day free trial</button>`}<button class="btn ghost" data-act="upsellRefer">Refer a friend, get ${REF_HOURS} hour free</button><div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
+ <div class="stack" style="gap:10px"><button class="btn gold lg" data-act="upsellBuy">Get Pro for one month, $${PRICE}</button>${S.trial.day?"":`<button class="btn" data-act="trialDay">Start 1-day free trial</button>`}<button class="btn ghost" data-act="upsellRefer">Refer a friend, get 30 minutes free</button><div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
  <p class="small muted">$${PRICE} a month. Renews every month.</p></div></div>`}
 
 /* ---------- render ---------- */
 function render(){const keep={};document.querySelectorAll("[data-keep]").forEach(e=>keep[e.id]=e.value);
  const app=document.getElementById("app");let html;
  if(!S.user)html=landing();else if(!ui.contentReady)html=`<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack">${say(ui.contentErr?"Couldn't load your courses.":"Loading your courses...",ui.contentErr?"Check your connection and refresh the page.":"One second.")}</main></div>`;else if(!S.enrolled.length||ui.picking)html=pickCourses();
- else{if(!S.courses[S.cur])S.cur=S.enrolled[0];const v={home:vHome,cheat:vCheat,notes:vNotes,templates:vTemplates,cards:vCards,quiz:vQuiz,blanks:vBlanks,written:vWritten,mock:vMock,grade:vGrade,tutor:vTutor,refer:vRefer,plans:vPlans,manage:vManage}[(route()==="grade"&&C().noGrade)||(route()==="templates"&&!hasTpl(C()))||(route()==="cheat"&&!C().cheat)?"home":route()];html=shell(v())+askUI()+upsellUI()+pwUI()}
+ else{if(!S.courses[S.cur])S.cur=S.enrolled[0];const v={home:vHome,cheat:vCheat,notes:vNotes,templates:vTemplates,cards:vCards,quiz:vQuiz,blanks:vBlanks,written:vWritten,mock:vMock,grade:vGrade,tutor:vTutor,refer:vRefer,plans:vPlans,manage:vManage,admin:vAdmin}[(route()==="grade"&&C().noGrade)||(route()==="templates"&&!hasTpl(C()))||(route()==="cheat"&&!C().cheat)||((route()==="admin"||route()==="manage")&&!S.isAdmin)?"home":route()];html=shell(v())+askUI()+upsellUI()+pwUI()}
  app.innerHTML=html+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:"");
  for(const id in keep){const e=document.getElementById(id);if(e&&id)e.value=keep[id]}
  const log=document.getElementById("ask-log");if(log)log.scrollTop=log.scrollHeight}
@@ -756,7 +779,7 @@ const A={
  tplGrade(a){const i=Number(a);if(i>0&&!pr())return A.tplLocked();ui.tplRes=ui.tplRes||{};ui.tplRes[i]=gradeTpl(C().templates[i].practice,"tp-"+i+"-");touch();save();render()},
  copyTpl(a){if(Number(a)>0&&!pr())return A.tplLocked();const t=C().templates[Number(a)];if(t)copy(t.body,"Layout copied.")},
  copyRef(){copy(val("ref-link"),"Link copied.")},
- fakeRef(){toast("Referral rewards are coming soon.")},
+ adminRefresh(){ui.adminStale=true;render()},
   tryPremium(){needPremium("Try Pro","Unlimited questions, mock exams, in-depth marking with model answers, and a study plan across all your classes.")},
  upsellRefer(){ui.upsell=null;go("refer")},
  upsellClose(){ui.upsell=null;render()},
@@ -799,6 +822,7 @@ document.addEventListener("change",e=>{if(e.target.id==="g-file"&&e.target.files
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="in-email")A.signin();if(e.key==="Enter"&&e.target.id==="in-pass")A.pwLogin();if(e.key==="Enter"&&e.target.id==="pw-new")A.savePw();if(e.key==="Enter"&&e.target.id==="chat-in")A.chat();if(e.key==="Escape"&&ui.upsell)A.upsellClose()});
 window.addEventListener("hashchange",render);
 render();
+(function(){const m=location.pathname.match(/^\/r\/([a-z0-9]{4,16})\/?$/i);if(m){try{localStorage.setItem("syg-ref",m[1].toLowerCase())}catch(e){}ui.invited=true;history.replaceState(null,"","/"+location.hash)}})();
 boot();
 </script>
 </body>
