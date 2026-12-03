@@ -272,6 +272,7 @@ textarea.work{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;f
 @media (max-width:480px){.ledger{font-size:.74rem;padding:10px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 .narrow-only{display:none}@media (max-width:760px){.wide-only{display:none}.narrow-only{display:inline}}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -304,7 +305,7 @@ function save(){try{const custom={};for(const k in S.courses)if(!DEFAULT[k])cust
 function cloudData(){const custom={};for(const k in S.courses)if(!DEFAULT[k])custom[k]=S.courses[k];return{enrolled:S.enrolled,cur:S.cur,prog:S.prog,streak:S.streak,exams:S.exams,hours:S.hours,usage:S.usage,refs:S.refs,custom}}
 async function pushCloud(){try{await sb.from("user_state").upsert({user_id:S.user.id,data:cloudData(),updated_at:new Date().toISOString()})}catch(e){}}
 function applyCloud(d){for(const k of["enrolled","cur","prog","streak","exams","hours","usage","refs"])if(d[k]!=null)S[k]=d[k];if(d.custom)for(const k in d.custom)S.courses[k]=d.custom[k];S.enrolled=S.enrolled.filter(k=>S.courses[k]);if(S.cur&&!S.courses[S.cur])S.cur=S.enrolled[0]||null}
-function applyProfile(p){if(!p)return;S.plan={until:p.premium_until?Date.parse(p.premium_until):0,src:p.plan_src||"",renew:!!p.renew};S.trial={day:!!p.trial_used,week:!!p.card_trial_used};S.billing=!!p.has_billing;S.isAdmin=!!p.is_admin}
+function applyProfile(p){if(!p)return;S.plan={until:p.premium_until?Date.parse(p.premium_until):0,src:p.plan_src||"",renew:!!p.renew};S.trial={day:!!(p.trial_used||p.card_trial_used),week:!!p.card_trial_used};S.billing=!!p.has_billing;S.isAdmin=!!p.is_admin}
 async function api(path,body){const{data}=await sb.auth.getSession();const tok=data.session&&data.session.access_token;
   const r=await fetch(path,{method:body===undefined?"GET":"POST",headers:{"content-type":"application/json",authorization:"Bearer "+(tok||"")},body:body===undefined?undefined:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||"Something went wrong. Try again.");e.status=r.status;throw e}return j}
@@ -318,7 +319,7 @@ async function afterLogin(session){if(ui.confirmLogin&&!ui.busy)ui.confirmLogin=
   else if(old.user&&old.user.email===u.email)applyCloud(old);
   S.user={id:u.id,email:u.email,hasPw:!!(u.user_metadata&&u.user_metadata.has_password),name:(me.profile&&me.profile.name)||(old.user&&old.user.name)||u.email.split("@")[0]};
   applyProfile(me.profile);try{await loadContent()}catch(e){ui.contentErr=true}claimReferral();ui.picking=!S.enrolled.length;ui.loginMode=null;
-  try{ui.pwPrompt=!S.user.hasPw&&!localStorage.getItem("syg-pw-skip-"+u.id)}catch(e){ui.pwPrompt=!S.user.hasPw}save();if(!ui.picking&&takeProFlag()){location.hash="plans"}render()}
+  let rs=false;try{rs=!!localStorage.getItem("syg-reset")}catch(e){}ui.needPw=rs?"reset":(!S.user.hasPw?"new":false);ui.pwPrompt=false;save();if(!ui.picking&&takeProFlag()){location.hash="plans"}render()}
 function takeProFlag(){try{if(localStorage.getItem("syg-want-pro")){localStorage.removeItem("syg-want-pro");return true}}catch(e){}return false}
 async function boot(){
   try{const cfg=await(await fetch("/api/config")).json();sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey)}
@@ -332,7 +333,7 @@ async function pollPaid(){history.replaceState(null,"",location.pathname+locatio
   for(let i=0;i<15;i++){try{const r=await api("/api/me");applyProfile(r.profile);if(premium()){save();await refreshContentIfPlanChanged();render();return toast("Pro is on. Thanks!")}}catch(e){}await new Promise(r=>setTimeout(r,2000))}
   toast("Your payment went through. Pro can take a minute, so refresh shortly.")}
 let S=load();
-const ui={quiz:null,card:{i:0,flip:false,hideKnown:false},cover:false,sa:{},mock:null,grade:null,plan:null,chat:[],busy:"",draft:null,blank:{},toast:""};
+const ui={hints:{},quiz:null,card:{i:0,flip:false,hideKnown:false},cover:false,sa:{},mock:null,grade:null,plan:null,chat:[],busy:"",draft:null,blank:{},toast:""};
 let AI=(input,o)=>api("/api/penguin",Object.assign({},o||{},{input,kind:(o&&o.kind)||(Array.isArray(input)?"chat":"grade")}));
 
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -392,33 +393,17 @@ function planCards(inApp){const cc=inApp&&S.courses[S.cur]||{},ng=!!cc.noGrade,t
   <ul class="ticks"><li>${LIMITS.mcqPerDay} multiple choice questions a day</li><li>All study notes with diagrams and highlights</li><li>Flashcards</li><li>${LIMITS.blanks} fill in the blank questions per course</li>${ex?`<li>${nf} full problems with step-by-step explanations</li>`:ng?`<li>${LIMITS.sa} full problems marked by Professor Penguin, score only</li>${tp?"<li>1 statement to fill in and get graded</li>":""}`:`<li>${LIMITS.sa} short answers marked by Professor Penguin</li><li>${LIMITS.upload} essay, slideshow or presentation graded</li>`}</ul></div>
  <div class="card plan best stack"><div class="row between"><h3>Pro</h3><span class="pill gold">Most popular</span></div><div><span class="price">$${PRICE}</span> <span class="muted">a month</span></div><p class="small muted">Renews every month.</p>
   <ul class="ticks"><li>Everything in Basic</li><li>Unlimited multiple choice</li><li>Every fill in the blank question</li>${ex?"<li>Every problem unlocked: submit your answer, then see the full explanation</li>":ng?"<li>Unlimited problems marked line by line, with the full worked solution</li>"+(tp?"<li>All 6 statements to fill in, graded line by line</li>":""):"<li>Unlimited short answers with in-depth feedback and model answers</li>"}<li>Mock exams: full papers marked at the end (Pro only)</li>${ng?"":"<li>Unlimited uploads graded against your rubric</li>"}<li>Study plan built around all your exams</li><li>Ask Professor Penguin anything</li></ul>
-  ${inApp?`<div class="row">${S.trial.day?"":`<button class="btn gold" data-act="trialDay">Start 1-day free trial</button>`}<button class="btn ghost" data-act="subscribe">Subscribe, $${PRICE} a month</button></div>`:""}</div></div>`}
+  ${inApp?`<div class="row">${S.trial.day?"":`<button class="btn gold" data-act="trialDay">Try 1 day free</button>`}<button class="btn ghost" data-act="subscribe">Subscribe, $${PRICE} a month</button></div>${S.trial.day?"":`<p class="small muted">Free day: you add a card, and after 24 hours it becomes $${PRICE} a month unless you cancel.</p>`}`:""}</div></div>`}
 
 const ICON=d=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const footer=()=>`<footer class="foot"><div class="wrap">${logo}<p class="small muted" style="max-width:60ch">SaveYourGPA is an independent study tool. It is not affiliated with or endorsed by Wilfrid Laurier University.</p><p class="small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/refunds">Refunds</a> · <a href="mailto:claywm11@gmail.com">Contact</a></p></div></footer>`;
 function landing(){const b=DEFAULT.BU111;
- return `<div class="top"><div class="wrap">${logo}<span style="flex:1"></span><button class="btn sm ghost" data-act="wantPro">Try Pro</button><button class="btn sm gold" data-act="jump" data-a="signup">Start free</button></div></div>
+ return `<div class="top"><div class="wrap">${logo}<span style="flex:1"></span><button class="btn sm ghost" data-act="showLogin">Log in</button><button class="btn sm ghost" data-act="wantPro">Try Pro</button><button class="btn sm gold" data-act="startFree">Start free</button></div></div>
 <div class="wrap"><section class="hero">
  <div class="stack" style="gap:18px"><span class="eyebrow">Built for Laurier students, course by course</span>
   <h1>Walk into the exam already knowing <em>your mark</em>.</h1>
   <p class="muted" style="font-size:1.12rem;max-width:34em">Practice questions, notes and mock exams built course by course. Professor Penguin marks your short answers and tells you exactly what to fix.</p>
-  <div class="card stack signup" id="signup">
-   <h3>${ui.wantPro?"Log in to start your free Pro day":"Start free with your Laurier email"}</h3>
-   ${(ui.invited||(()=>{try{return !!localStorage.getItem("syg-ref")}catch(e){return false}})())&&!ui.otp&&!ui.wantPro?`<p class="pill good" style="align-self:flex-start">A friend invited you to SaveYourGPA</p>`:""}
-   ${ui.wantPro&&!ui.otp?`<p class="small muted">Pro is free for 24 hours, no card needed. Log in with your Laurier email and we will take you straight to it.</p>`:""}
-   ${ui.otp||ui.loginMode==="pw"?"":`<label>First name<input data-keep id="in-name" autocomplete="given-name" placeholder="Alex"></label>`}
-   ${ui.otp?"":`<label>Laurier email<input data-keep id="in-email" type="email" autocomplete="email" placeholder="you@${SCHOOL_DOMAIN}"></label>`}
-   ${!ui.otp&&ui.loginMode==="pw"?`<label>Password<input data-keep id="in-pass" type="password" autocomplete="current-password"></label>`:""}
-   ${ui.otp?`<p>We sent a login link to <strong>${esc(ui.otp.email)}</strong>. Open it on this device to start studying.</p>
-   <p class="small"><strong>Don't see it?</strong> It can take a minute, so refresh your inbox, and check your <strong>Junk</strong> folder. If it's there, mark it "Not junk."</p>
-   <p class="small muted">After you click the link, this page should log you in by itself. If it doesn't, refresh this page.</p>`:""}
-   ${ui.err?`<p class="pill bad">${esc(ui.err)}</p>`:""}
-   ${ui.otp?`<button class="btn sm ghost" data-act="otpBack">Use a different email or send it again</button>`
-   :ui.loginMode==="pw"?`<button class="btn gold lg" data-act="pwLogin" ${ui.busy==="otp"?"disabled":""}>${ui.busy==="otp"?"Logging in...":"Log in"}</button>
-   <button class="btn sm ghost" data-act="loginMode" data-a="link">New here or forgot your password? Email me a link</button>`
-   :`<button class="btn gold lg" data-act="signin" ${ui.busy==="otp"?"disabled":""}>${ui.busy==="otp"?"Sending link...":"Start studying"}</button>
-   <button class="btn sm ghost" data-act="loginMode" data-a="pw">Already set a password? Log in with it</button>
-   <p class="small muted">We email you a login link. After your first login you can set a password, and your progress saves to your account. By signing up you agree to our <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</p>`}</div></div>
+  <div class="card stack signup" id="signup">${loginBox()}</div></div>
  <div class="stack" style="align-items:center;gap:0"><div class="stage">${penguin(220)}
    <div class="floaty f1" aria-hidden="true"><span class="pill good">Correct</span><span>Margin call: $560</span></div>
    <div class="floaty f2" aria-hidden="true"><div class="ring" style="--p:82"><div>82%</div></div><span>Exam readiness<small>BU111</small></span></div>
@@ -431,7 +416,7 @@ function landing(){const b=DEFAULT.BU111;
 <section class="sect"><h2>Everything for one course in one place</h2>
  <div class="grid">${[["Questions that match the exam","Multiple choice, fill in the blank and short answers, sorted by topic so you drill what you keep missing.","M4 6h3v3H4zM4 15h3v3H4zM10 7.5h10M10 16.5h10",""],["Marked like a real paper","Short answers and mock exams are marked against a rubric, with the missing points spelled out.","M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3","gold"],["Notes worth reading","Short notes with diagrams, the key wording highlighted and a must-know tag on what matters.","M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5",""],["A plan across every class","Tell it your exam dates and hours. It builds a day-by-day schedule that leans on your weakest topics.","M4 5h16v15H4zM4 10h16M8 3v4M16 3v4","gold"]].map(f=>`<div class="card stack feat"><span class="ico ${f[3]}">${ICON(f[2])}</span><h3>${f[0]}</h3><p class="muted">${f[1]}</p></div>`).join("")}</div></section>
 <section class="sect" id="plans-sec"><h2>Plans</h2><p class="lede">Start on Basic. Go Pro for the month you have exams.</p>${planCards(false)}
- <div class="row"><button class="btn gold lg" data-act="wantPro">Try Pro free for a day</button><button class="btn lg ghost" data-act="jump" data-a="signup">Start free</button></div></section></div>${footer()}`}
+ <div class="row"><button class="btn gold lg" data-act="wantPro">Try Pro free for a day</button><button class="btn lg ghost" data-act="startFree">Start free</button></div></section></div>${footer()}`}
 
 function pickCourses(){return `<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack">
  ${say("Welcome, "+esc(S.user.name)+".","Pick the courses you are taking this term. You can add or drop them any time.")}
@@ -541,10 +526,13 @@ function vQuiz(){const c=C(),q=ui.quiz,u=usage();
  ${x.options.map((o,i)=>`<button class="opt ${q.pick===null?"":i===x.answer?"right":i===q.pick?"wrong":""}" data-act="pick" data-a="${i}" ${q.pick===null?"":"disabled"}><span class="ltr">${"ABCDEF"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
  ${q.pick===null?"":say(q.pick===x.answer?"Correct.":"Not quite.",esc(x.explain||""))+`<div><button class="btn" data-act="quizNext">${q.i+1===q.ids.length?"See my score":"Next question"}</button></div>`}`}
 
+function blankHint(b){const a=String(b.answer).split("|")[0].trim(),w=a.split(/\s+/);return (w.length>1?w.length+" words":a.length+" letters")+', starts with "'+a[0].toUpperCase()+'"'}
+function saHint(x){const p=(x.rubric&&x.rubric[0]&&x.rubric[0].pt)||"";const masked=p.replace(/\$?\d[\d,.]*(\s*[×x−\-–]\s*\d[\d,.]*)*%?/g,"___");
+ return "Worth "+x.marks+" mark"+(x.marks===1?"":"s")+", so the marker looks for about "+(x.rubric&&x.rubric.length||x.marks)+" things."+(masked?" Start with: "+masked+".":"")}
 function vBlanks(){const c=C();if(!c.blanks.length)return empty("No fill in the blank questions yet for this course.");
  const lockN=pr()?0:Math.max(0,c.blanks.length-LIMITS.blanks),list=lockN?c.blanks.slice(0,LIMITS.blanks):c.blanks;
  return `<div class="row between"><h2>Fill in the blank</h2>${lockN?`<span class="pill">${LIMITS.blanks} free</span>`:""}</div>${list.map(b=>{const r=ui.blank[b.id];return `<div class="card stack"><p style="font-weight:600">${esc(b.text)}</p>
- <div class="row"><input id="bl-${esc(b.id)}" data-keep style="max-width:260px" placeholder="Your answer" aria-label="Your answer"><button class="btn sm" data-act="checkBlank" data-a="${esc(b.id)}">Check</button>
+ <div class="row"><input id="bl-${esc(b.id)}" data-keep style="max-width:260px" placeholder="Your answer" aria-label="Your answer"><button class="btn sm" data-act="checkBlank" data-a="${esc(b.id)}">Check</button>${r===undefined?(ui.hints["bl:"+b.id]?`<span class="pill">Hint: ${esc(blankHint(b))}</span>`:`<button class="btn sm ghost" data-act="hint" data-a="bl:${esc(b.id)}">Hint</button>`):""}
  ${r===undefined?"":r?'<span class="pill good">Correct</span>':`<span class="pill bad">Answer: ${esc(b.answer.split("|")[0])}</span>`}</div></div>`}).join("")}${lockN?`<div class="card stack" style="border-color:var(--gold)">${say(lockN+" more "+(lockN===1?"question":"questions")+" with Pro.","Basic gets the first "+LIMITS.blanks+" fill in the blank questions in each course. Pro unlocks all "+c.blanks.length+".",60)}<div class="row"><button class="btn gold" data-act="blanksLocked">Try Pro</button></div></div>`:""}`}
 
 function saResult(item,r,deep){const ex=!!C().explain,quick=ex&&r.by!=="ai";
@@ -562,6 +550,7 @@ function vWritten(){const c=C();if(!c.written||!c.sa.length)return `<h2>${esc(sa
  ${ex?say("Do it yourself first, then check.","Work the problem on paper. Type your answer, submit it, and the full explanation opens so you can compare every step. "+esc(c.saHint||"")+(pr()?"":" "+nf+" problems are free. Pro unlocks the other "+(c.sa.length-nf)+".")):c.saLabel?say("Work each one like it is on the exam.","Show your calculations. Write journal entries one line per account, for example: Dr Cash 5,000 then Cr Common shares 5,000. I mark each step."+(pr()?"":" Basic shows your score. Pro shows which steps you missed and the full worked solution.")):""}
  ${list.map(x=>{const lock=ex&&!x.free&&!pr();return `<div class="card stack"><div class="row between"><span class="pill">${esc(x.topic||"General")}</span><span class="row" style="gap:6px">${ex&&!pr()?(x.free?'<span class="pill good">Free</span>':'<span class="pill gold">Pro</span>'):""}<span class="pill">${x.marks} marks</span></span></div>${x.data?ledger(x.data):""}${saQ(x)}
  ${lock?`<div class="note-preview row between"><span>Pro unlocks this problem's answer box and step-by-step explanation.</span><button class="btn gold sm" data-act="saLocked">Unlock</button></div>`:`<textarea id="sa-${esc(x.id)}" data-keep class="${x.data||ex?"work":""}" placeholder="${ex?"Type your final answer, and your steps if you want them checked.":x.data?"Show your work here. One line per calculation or journal entry line.":"Write your answer the way you would on the exam."}" aria-label="Your answer"></textarea>
+ ${ui.sa[x.id]?"":ui.hints["sa:"+x.id]?`<p class="note-preview small"><strong>Hint:</strong> ${esc(saHint(x))}</p>`:`<div><button class="btn sm ghost" data-act="hint" data-a="sa:${esc(x.id)}">Show a hint</button></div>`}
  <div><button class="btn" data-act="gradeSA" data-a="${esc(x.id)}" ${ui.busy===x.id?"disabled":""}>${ui.busy===x.id?"Professor Penguin is checking...":ex?"Submit and see the explanation":"Mark my answer"}</button></div>
  ${ui.sa[x.id]?saResult(x,ui.sa[x.id].r,ui.sa[x.id].deep):""}`}</div>`}).join("")}`}
 
@@ -641,7 +630,7 @@ function vAdmin(){const d=ui.admin;
 function vPlans(){return `<h2>Plans</h2>${pr()?say("Pro version",S.billing?"<button class=\"btn sm ghost\" data-act=\"billing\">Manage or cancel</button>":""):say("You are on Basic.","Try Pro free for a day. No card needed.")}
  <div class="card row between"><span class="muted">Logged in as <strong>${esc(S.user.email)}</strong></span><button class="btn sm ghost" data-act="pwOpen">${S.user.hasPw?"Change password":"Set a password"}</button></div>
  ${planCards(true)}
- <div class="card stack"><h3>Two ways to get Pro free</h3><ul class="ticks"><li>1 day free, no card ${S.trial.day?"(used)":""}</li><li>Refer a friend to get Pro</li></ul>
+ <div class="card stack"><h3>Two ways to get Pro free</h3><ul class="ticks"><li>1 day free, then $${PRICE} a month unless you cancel ${S.trial.day?"(used)":""}</li><li>Refer a friend to get Pro</li></ul>
  <p class="small muted">Payments go through Stripe. Cancel anytime from this page and you keep Pro until the end of the month you paid for.</p></div>`}
 
 function empty(msg){return say("Nothing here yet.",esc(msg)+' You can add it under "Add content".')}
@@ -677,6 +666,45 @@ function pwUI(){if(!ui.pwPrompt||ui.upsell)return"";const ch=S.user.hasPw;
  <label>${ch?"New password":"Password"}<input id="pw-new" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
  ${ui.pwErr?`<p class="pill bad">${esc(ui.pwErr)}</p>`:""}
  <div class="row between"><button class="btn gold" data-act="savePw" ${ui.busy==="pw"?"disabled":""}>${ui.busy==="pw"?"Saving...":"Save password"}</button><button class="btn sm ghost" data-act="pwSkip">${ch?"Cancel":"Not now"}</button></div></div></div>`}
+function loginBox(){
+ const invited=ui.invited||(()=>{try{return !!localStorage.getItem("syg-ref")}catch(e){return false}})();
+ const mode=ui.loginMode||(invited||ui.wantPro?"signup":"login");
+ const err=ui.err?`<p class="pill bad">${esc(ui.err)}</p>`:"";
+ const busy=ui.busy==="otp";
+ const emailIn=`<label>Laurier email<input data-keep id="in-email" type="email" autocomplete="email" placeholder="you@${SCHOOL_DOMAIN}"></label>`;
+ if(ui.otp)return `<h3>Check your email</h3>
+   <p>We sent a link to <strong>${esc(ui.otp.email)}</strong>. Open it on this device and tap <strong>Log in</strong>.</p>
+   <p class="small"><strong>Don't see it?</strong> It can take a minute, so refresh your inbox, and check your <strong>Junk</strong> folder. If it's there, mark it "Not junk."</p>
+   <p class="small muted">After you tap the link, this page should log you in by itself. If it doesn't, refresh this page.</p>
+   <button class="btn sm ghost" data-act="otpBack">Use a different email or send it again</button>`;
+ if(mode==="forgot")return `<h3>Reset your password</h3>
+   <p class="small muted">Enter your Laurier email and we'll send you a link. After you tap it, you'll pick a new password.</p>
+   ${emailIn}${err}
+   <button class="btn gold lg" data-act="forgot" ${busy?"disabled":""}>${busy?"Sending...":"Email me a reset link"}</button>
+   <button class="btn sm ghost" data-act="loginMode" data-a="login">Back to log in</button>`;
+ if(mode==="signup")return `<h3>${ui.wantPro?"Create your account to start your free Pro day":"Create your free account"}</h3>
+   ${invited?`<p class="pill good" style="align-self:flex-start">A friend invited you to SaveYourGPA</p>`:""}
+   ${ui.wantPro?`<p class="small muted">Your first day of Pro is free. You'll add a card, and it becomes $${PRICE} a month unless you cancel. We'll take you straight there once you're in.</p>`:""}
+   <label>First name<input data-keep id="in-name" autocomplete="given-name" placeholder="Alex"></label>
+   ${emailIn}${err}
+   <button class="btn gold lg" data-act="signin" ${busy?"disabled":""}>${busy?"Sending link...":"Email me a sign-up link"}</button>
+   <p class="small muted">We'll email you a link to confirm it's your Laurier email, then you'll make a password. By signing up you agree to our <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</p>
+   <p class="small">Already have an account? <button class="linkbtn" data-act="loginMode" data-a="login">Log in</button></p>`;
+ return `<h3>${ui.wantPro?"Log in to start your free Pro day":"Log in"}</h3>
+   ${emailIn}
+   <label>Password<input data-keep id="in-pass" type="password" autocomplete="current-password"></label>${err}
+   <button class="btn gold lg" data-act="pwLogin" ${busy?"disabled":""}>${busy?"Logging in...":"Log in"}</button>
+   <p class="small"><button class="linkbtn" data-act="loginMode" data-a="forgot">Forgot your password?</button></p>
+   <p class="small" style="border-top:1px solid var(--line);padding-top:12px;margin:0">New to SaveYourGPA? <button class="linkbtn" data-act="loginMode" data-a="signup"><strong>Create a free account</strong></button></p>`}
+function setPasswordScreen(){const reset=ui.needPw==="reset";
+ return `<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack" style="max-width:520px;margin:40px auto">
+ <div class="card stack" style="align-items:flex-start">${penguin(80)}
+ <h2 style="margin:0">${reset?"Pick a new password":"Create your password"}</h2>
+ <p class="muted">${reset?"Choose a new password for "+esc(S.user.email)+".":"From now on you'll log in with <strong>"+esc(S.user.email)+"</strong> and this password, on any device. No more email links."}</p>
+ <label style="align-self:stretch">Password<input id="pw-new" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
+ ${ui.pwErr?`<p class="pill bad">${esc(ui.pwErr)}</p>`:""}
+ <button class="btn gold lg" data-act="savePw" ${ui.busy==="pw"?"disabled":""}>${ui.busy==="pw"?"Saving...":"Save password"}</button>
+ </div></main></div>`}
 function confirmLoginScreen(){const c=ui.confirmLogin;
  return `<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack" style="max-width:520px;margin:40px auto">
  <div class="card stack" style="align-items:flex-start">${penguin(80)}<h2 style="margin:0">${c.err?"That link didn't work":"One tap to log in"}</h2>
@@ -685,13 +713,13 @@ function confirmLoginScreen(){const c=ui.confirmLogin;
  </div></main></div>`}
 function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
  return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><span class="pill gold" style="align-self:flex-start">Pro</span><h3 id="up-t" style="font-size:1.3rem">${esc(u.title)}</h3><p class="muted">${esc(u.msg)}</p></div></div>
- <div class="stack" style="gap:10px"><button class="btn gold lg" data-act="upsellBuy">Get Pro for one month, $${PRICE}</button>${S.trial.day?"":`<button class="btn" data-act="trialDay">Start 1-day free trial</button>`}<button class="btn ghost" data-act="upsellRefer">Refer a friend, get Pro</button><div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
+ <div class="stack" style="gap:10px"><button class="btn gold lg" data-act="upsellBuy">Get Pro for one month, $${PRICE}</button>${S.trial.day?"":`<button class="btn" data-act="trialDay">Try 1 day free (card needed)</button>`}<button class="btn ghost" data-act="upsellRefer">Refer a friend, get Pro</button><div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
  <p class="small muted">$${PRICE} a month. Renews every month.</p></div></div>`}
 
 /* ---------- render ---------- */
 function render(){const keep={};document.querySelectorAll("[data-keep]").forEach(e=>keep[e.id]=e.value);
  const app=document.getElementById("app");let html;
- if(ui.confirmLogin&&!(S.user&&S.user.id))html=confirmLoginScreen();else if(!S.user)html=landing();else if(!ui.contentReady)html=`<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack">${say(ui.contentErr?"Couldn't load your courses.":"Loading your courses...",ui.contentErr?"Check your connection and refresh the page.":"One second.")}</main></div>`;else if(!S.enrolled.length||ui.picking)html=pickCourses();
+ if(ui.confirmLogin&&!(S.user&&S.user.id))html=confirmLoginScreen();else if(!S.user)html=landing();else if(ui.needPw&&ui.contentReady)html=setPasswordScreen();else if(!ui.contentReady)html=`<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack">${say(ui.contentErr?"Couldn't load your courses.":"Loading your courses...",ui.contentErr?"Check your connection and refresh the page.":"One second.")}</main></div>`;else if(!S.enrolled.length||ui.picking)html=pickCourses();
  else{if(!S.courses[S.cur])S.cur=S.enrolled[0];const v={home:vHome,cheat:vCheat,notes:vNotes,templates:vTemplates,cards:vCards,quiz:vQuiz,blanks:vBlanks,written:vWritten,mock:vMock,grade:vGrade,tutor:vTutor,refer:vRefer,plans:vPlans,manage:vManage,admin:vAdmin}[(route()==="grade"&&C().noGrade)||(route()==="templates"&&!hasTpl(C()))||(route()==="cheat"&&!C().cheat)||((route()==="admin"||route()==="manage")&&!S.isAdmin)?"home":route()];html=shell(v())+askUI()+upsellUI()+pwUI()}
  app.innerHTML=html+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:"");
  for(const id in keep){const e=document.getElementById(id);if(e&&id)e.value=keep[id]}
@@ -707,7 +735,8 @@ const A={
    if(!new RegExp("^[^@\\s]+@"+SCHOOL_DOMAIN.replace(".","\\.")+"$").test(email)){ui.err="Use your Laurier email, ending in @"+SCHOOL_DOMAIN+".";return render()}
    ui.err="";ui.busy="otp";render();const{error}=await sb.auth.signInWithOtp({email,options:{data:{name},shouldCreateUser:true,emailRedirectTo:location.origin+"/"}});ui.busy="";
    if(error){ui.err=/rate|seconds/i.test(error.message)?"Too many emails sent. Wait a minute and try again.":"Couldn't send the email. "+error.message;return render()}
-   ui.otp={email,name};render();clearInterval(ui.otpWatch);ui.otpWatch=setInterval(async()=>{if(!ui.otp)return clearInterval(ui.otpWatch);const{data}=await sb.auth.getSession();if(data.session){clearInterval(ui.otpWatch);ui.otp=null;try{await afterLogin(data.session)}catch(e){location.reload()}}},3000)},
+   ui.otp={email,name};render();A.watchLogin()},
+  watchLogin(){clearInterval(ui.otpWatch);ui.otpWatch=setInterval(async()=>{if(!ui.otp)return clearInterval(ui.otpWatch);const{data}=await sb.auth.getSession();if(data.session){clearInterval(ui.otpWatch);ui.otp=null;try{await afterLogin(data.session)}catch(e){location.reload()}}},3000)},
   async verify(){const code=val("in-code").replace(/\s/g,"");if(!/^\d{6,10}$/.test(code)){ui.err="Enter the code from your email.";return render()}
    ui.err="";ui.busy="otp";render();const{data,error}=await sb.auth.verifyOtp({email:ui.otp.email,token:code,type:"email"});ui.busy="";
    if(error||!data.session){ui.err="That code didn't work. Check it, or go back and send a new one.";return render()}
@@ -717,23 +746,32 @@ const A={
    const{data,error}=await sb.auth.verifyOtp({token_hash:c.token_hash,type:c.type});ui.busy="";
    if(error||!data.session){c.err="It may have expired or already been used. Links work once and last 1 hour.";return render()}
    ui.confirmLogin=null;try{await afterLogin(data.session)}catch(e){location.reload()}},
+  hint(a){ui.hints[a]=true;render()},
   confirmBack(){ui.confirmLogin=null;render();A.jump("signup")},
-  loginMode(a){ui.loginMode=a;ui.err="";render();const e=document.getElementById(a==="pw"?"in-pass":"in-name");if(e)e.focus()},
+  loginMode(a){ui.loginMode=a;ui.err="";render();const e=document.getElementById(a==="signup"?"in-name":"in-email");if(e&&!e.value)e.focus();else{const p=document.getElementById("in-pass");if(p)p.focus()}},
+  startFree(){ui.loginMode="signup";ui.err="";render();A.jump("signup")},
+  showLogin(){ui.loginMode="login";ui.err="";render();A.jump("signup")},
+  async forgot(){if(!sb)return toast("Still connecting. Try again in a second.");const email=val("in-email").toLowerCase();
+   if(!new RegExp("^[^@\\s]+@"+SCHOOL_DOMAIN.replace(".","\\.")+"$").test(email)){ui.err="Use your Laurier email, ending in @"+SCHOOL_DOMAIN+".";return render()}
+   ui.err="";ui.busy="otp";render();try{localStorage.setItem("syg-reset","1")}catch(e){}
+   const{error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});ui.busy="";
+   if(error){try{localStorage.removeItem("syg-reset")}catch(e){}ui.err=/signups not allowed|not found|otp_disabled/i.test(error.message)?"There's no account with that email yet. Create a free account instead.":/rate|seconds/i.test(error.message)?"Too many emails sent. Wait a minute and try again.":"Couldn't send the email. "+error.message;return render()}
+   ui.otp={email};render();A.watchLogin()},
   async pwLogin(){if(!sb)return toast("Still connecting. Try again in a second.");const email=val("in-email").toLowerCase(),pw=(document.getElementById("in-pass")||{}).value||"";
    if(!email||!pw){ui.err="Enter your email and password.";return render()}
    ui.err="";ui.busy="otp";render();const{data,error}=await sb.auth.signInWithPassword({email,password:pw});ui.busy="";
-   if(error||!data.session){ui.err="Wrong email or password. If you haven't set a password yet, use the email link instead.";return render()}
+   if(error||!data.session){ui.err="Wrong email or password. No password yet, or forgot it? Tap \"Forgot your password?\" below.";return render()}
    try{await afterLogin(data.session)}catch(e){toast("Logged in, but your account didn't load. Refresh the page.")}},
   pwOpen(){ui.pwPrompt=true;ui.pwErr="";render();const e=document.getElementById("pw-new");if(e)e.focus()},
   pwSkip(){ui.pwPrompt=false;ui.pwErr="";try{localStorage.setItem("syg-pw-skip-"+S.user.id,"1")}catch(e){}render()},
   async savePw(){const pw=(document.getElementById("pw-new")||{}).value||"";if(pw.length<8){ui.pwErr="Use at least 8 characters.";return render()}
    ui.pwErr="";ui.busy="pw";render();const{error}=await sb.auth.updateUser({password:pw,data:{has_password:true}});ui.busy="";
    if(error){ui.pwErr=/reauth|recent/i.test(error.message)?"For security, log out and log back in with an email link, then set your password.":/weak|pwned|leak/i.test(error.message)?"That password is too easy to guess. Try a longer one.":"Couldn't save it. "+error.message;return render()}
-   S.user.hasPw=true;ui.pwPrompt=false;save();render();toast("Password saved. You can log in with it on any device.")},
+   S.user.hasPw=true;ui.pwPrompt=false;ui.needPw=false;try{localStorage.removeItem("syg-reset")}catch(e){}save();render();toast("Password saved. Log in with your email and password from now on.")},
   async signout(){clearTimeout(pushT);if(S.user&&S.user.id)await pushCloud();try{await sb.auth.signOut()}catch(e){}S=fresh();try{localStorage.removeItem(KEY)}catch(e){}location.hash="home";render()},
  enrol(a){const i=S.enrolled.indexOf(a);if(i<0)S.enrolled.push(a);else S.enrolled.splice(i,1);save();render()},
  doneEnrol(){ui.picking=false;if(!S.enrolled.includes(S.cur))S.cur=S.enrolled[0];save();if(takeProFlag())return go("plans");go("home")},
- wantPro(){if(S.user)return go("plans");try{localStorage.setItem("syg-want-pro","1")}catch(e){}ui.wantPro=true;render();A.jump("signup")},
+ wantPro(){if(S.user)return go("plans");try{localStorage.setItem("syg-want-pro","1")}catch(e){}ui.wantPro=true;ui.loginMode="signup";render();A.jump("signup")},
  addCourse(){ui.picking=true;render()},
  course(a){S.cur=a;ui.quiz=null;ui.mock=null;ui.sa={};ui.tplOpen=null;ui.tplRes=null;ui.card.i=0;ui.card.flip=false;ui.draft=null;save();render()},
  go(a){go(a)},
@@ -799,7 +837,7 @@ const A={
  upsellClose(){ui.upsell=null;render()},
  upsellPlans(){ui.upsell=null;go("plans")},
  upsellBuy(){ui.upsell=null;A.subscribe()},
- async trialDay(){if(S.trial.day)return;ui.upsell=null;try{const r=await api("/api/trial",{});applyProfile(r.profile);save();await refreshContentIfPlanChanged();render();toast("Pro is on for 1 day.")}catch(e){toast(e.message)}},
+ async trialDay(){if(S.trial.day)return;ui.upsell=null;await A.checkout(true)},
   async trialWeek(){if(S.trial.week)return;ui.upsell=null;await A.checkout(true)},
   async subscribe(){ui.upsell=null;await A.checkout(false)},
   async checkout(trial){toast("Opening secure checkout...");try{const r=await api("/api/checkout",{trial:trial===true});location.href=r.url}catch(e){toast(e.message)}},
@@ -833,7 +871,7 @@ function copy(text,msg){try{navigator.clipboard.writeText(text).then(()=>toast(m
 
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el||el.disabled)return;const f=A[el.dataset.act];if(f)f(el.dataset.a)});
 document.addEventListener("change",e=>{if(e.target.id==="g-file"&&e.target.files[0]){const rd=new FileReader();rd.onload=()=>{const w=document.getElementById("g-work");if(w)w.value=String(rd.result)};rd.readAsText(e.target.files[0])}});
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="in-email")A.signin();if(e.key==="Enter"&&e.target.id==="in-pass")A.pwLogin();if(e.key==="Enter"&&e.target.id==="pw-new")A.savePw();if(e.key==="Enter"&&e.target.id==="chat-in")A.chat();if(e.key==="Escape"&&ui.upsell)A.upsellClose()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="in-email"){const m=ui.loginMode||"login";if(m==="forgot")A.forgot();else if(m==="signup")A.signin();else{const p=document.getElementById("in-pass");if(p)p.focus()}}if(e.key==="Enter"&&e.target.id==="in-pass")A.pwLogin();if(e.key==="Enter"&&e.target.id==="pw-new")A.savePw();if(e.key==="Enter"&&e.target.id==="chat-in")A.chat();if(e.key==="Escape"&&ui.upsell)A.upsellClose()});
 window.addEventListener("hashchange",render);
 render();
 (function(){const q=new URLSearchParams(location.search);if(q.get("token_hash")){ui.confirmLogin={token_hash:q.get("token_hash"),type:q.get("type")||"email"};history.replaceState(null,"","/"+location.hash)}})();

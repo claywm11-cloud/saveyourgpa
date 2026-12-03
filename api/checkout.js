@@ -28,14 +28,15 @@ export async function POST(req) {
     await me.db.from("profiles").update({ stripe_customer_id: customer }).eq("id", p.id);
   }
 
-  const withTrial = !!body.trial && !p.card_trial_used;
+  // One free day per person: card goes in now, then it becomes monthly unless they cancel.
+  const withTrial = !!body.trial && !p.card_trial_used && !p.trial_used;
   const site = process.env.SITE_URL;
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer,
     client_reference_id: p.id,
     line_items: [{ price: process.env.STRIPE_PRICE_ID, quantity: 1 }],
-    subscription_data: { metadata: { user_id: p.id }, ...(withTrial ? { trial_period_days: 7 } : {}) },
+    subscription_data: { metadata: { user_id: p.id }, ...(withTrial ? { trial_period_days: 1 } : {}) },
     allow_promotion_codes: true,
     success_url: `${site}/?paid=1#plans`,
     cancel_url: `${site}/#plans`,

@@ -22,12 +22,12 @@ export async function POST(req) {
     const update = {
       stripe_subscription_id: sub.id,
       renew: live && !sub.cancel_at_period_end,
-      plan_src: sub.status === "trialing" ? "7-day trial with card" : "Monthly Pro",
+      plan_src: sub.status === "trialing" ? "1-day free trial" : "Monthly Pro",
     };
     // Paid up to the end of the current month. A day of grace for renewals is added in isPremium.
     if (live && end) update.premium_until = new Date(end * 1000).toISOString();
     if (sub.status === "canceled" || sub.status === "unpaid") update.premium_until = new Date().toISOString();
-    if (sub.status === "trialing") update.card_trial_used = true;
+    if (sub.status === "trialing") { update.card_trial_used = true; update.trial_used = true; }
 
     const userId = sub.metadata?.user_id;
     const q = db.from("profiles").update(update);
