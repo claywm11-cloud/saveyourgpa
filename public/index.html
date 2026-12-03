@@ -311,7 +311,7 @@ async function api(path,body){const{data}=await sb.auth.getSession();const tok=d
 async function claimReferral(){let code=null;try{code=localStorage.getItem("syg-ref");localStorage.removeItem("syg-ref")}catch(e){}if(code){try{await api("/api/referral",{code})}catch(e){}}}
 async function loadContent(){const r=await api("/api/content");DEFAULT=r.courses;for(const k in DEFAULT)S.courses[k]=DEFAULT[k];ui.contentReady=true;ui.contentPro=!!r.pro}
 async function refreshContentIfPlanChanged(){if(ui.contentReady&&ui.contentPro!==premium()){try{await loadContent();render()}catch(e){}}}
-async function afterLogin(session){const u=session.user;
+async function afterLogin(session){if(ui.confirmLogin&&!ui.busy)ui.confirmLogin=null;const u=session.user;
   const[me,st]=await Promise.all([api("/api/me"),sb.from("user_state").select("data").eq("user_id",u.id).maybeSingle()]);
   const old=S;S=fresh();
   if(st.data&&st.data.data)applyCloud(st.data.data);
@@ -677,6 +677,12 @@ function pwUI(){if(!ui.pwPrompt||ui.upsell)return"";const ch=S.user.hasPw;
  <label>${ch?"New password":"Password"}<input id="pw-new" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
  ${ui.pwErr?`<p class="pill bad">${esc(ui.pwErr)}</p>`:""}
  <div class="row between"><button class="btn gold" data-act="savePw" ${ui.busy==="pw"?"disabled":""}>${ui.busy==="pw"?"Saving...":"Save password"}</button><button class="btn sm ghost" data-act="pwSkip">${ch?"Cancel":"Not now"}</button></div></div></div>`}
+function confirmLoginScreen(){const c=ui.confirmLogin;
+ return `<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack" style="max-width:520px;margin:40px auto">
+ <div class="card stack" style="align-items:flex-start">${penguin(80)}<h2 style="margin:0">${c.err?"That link didn't work":"One tap to log in"}</h2>
+ <p class="muted">${c.err?esc(c.err):"Tap the button to finish logging in to SaveYourGPA."}</p>
+ ${c.err?`<button class="btn gold lg" data-act="confirmBack">Send a new link</button>`:`<button class="btn gold lg" data-act="confirmLogin" ${ui.busy==="confirm"?"disabled":""}>${ui.busy==="confirm"?"Logging in...":"Log in"}</button>`}
+ </div></main></div>`}
 function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
  return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><span class="pill gold" style="align-self:flex-start">Pro</span><h3 id="up-t" style="font-size:1.3rem">${esc(u.title)}</h3><p class="muted">${esc(u.msg)}</p></div></div>
  <div class="stack" style="gap:10px"><button class="btn gold lg" data-act="upsellBuy">Get Pro for one month, $${PRICE}</button>${S.trial.day?"":`<button class="btn" data-act="trialDay">Start 1-day free trial</button>`}<button class="btn ghost" data-act="upsellRefer">Refer a friend, get Pro</button><div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
@@ -685,7 +691,7 @@ function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
 /* ---------- render ---------- */
 function render(){const keep={};document.querySelectorAll("[data-keep]").forEach(e=>keep[e.id]=e.value);
  const app=document.getElementById("app");let html;
- if(!S.user)html=landing();else if(!ui.contentReady)html=`<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack">${say(ui.contentErr?"Couldn't load your courses.":"Loading your courses...",ui.contentErr?"Check your connection and refresh the page.":"One second.")}</main></div>`;else if(!S.enrolled.length||ui.picking)html=pickCourses();
+ if(ui.confirmLogin&&!(S.user&&S.user.id))html=confirmLoginScreen();else if(!S.user)html=landing();else if(!ui.contentReady)html=`<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack">${say(ui.contentErr?"Couldn't load your courses.":"Loading your courses...",ui.contentErr?"Check your connection and refresh the page.":"One second.")}</main></div>`;else if(!S.enrolled.length||ui.picking)html=pickCourses();
  else{if(!S.courses[S.cur])S.cur=S.enrolled[0];const v={home:vHome,cheat:vCheat,notes:vNotes,templates:vTemplates,cards:vCards,quiz:vQuiz,blanks:vBlanks,written:vWritten,mock:vMock,grade:vGrade,tutor:vTutor,refer:vRefer,plans:vPlans,manage:vManage,admin:vAdmin}[(route()==="grade"&&C().noGrade)||(route()==="templates"&&!hasTpl(C()))||(route()==="cheat"&&!C().cheat)||((route()==="admin"||route()==="manage")&&!S.isAdmin)?"home":route()];html=shell(v())+askUI()+upsellUI()+pwUI()}
  app.innerHTML=html+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:"");
  for(const id in keep){const e=document.getElementById(id);if(e&&id)e.value=keep[id]}
@@ -707,6 +713,11 @@ const A={
    if(error||!data.session){ui.err="That code didn't work. Check it, or go back and send a new one.";return render()}
    ui.otp=null;try{await afterLogin(data.session)}catch(e){toast("Logged in, but your account didn't load. Refresh the page.")}},
   otpBack(){ui.otp=null;ui.err="";render()},
+  async confirmLogin(){const c=ui.confirmLogin;if(!c||!sb)return;ui.busy="confirm";render();
+   const{data,error}=await sb.auth.verifyOtp({token_hash:c.token_hash,type:c.type});ui.busy="";
+   if(error||!data.session){c.err="It may have expired or already been used. Links work once and last 1 hour.";return render()}
+   ui.confirmLogin=null;try{await afterLogin(data.session)}catch(e){location.reload()}},
+  confirmBack(){ui.confirmLogin=null;render();A.jump("signup")},
   loginMode(a){ui.loginMode=a;ui.err="";render();const e=document.getElementById(a==="pw"?"in-pass":"in-name");if(e)e.focus()},
   async pwLogin(){if(!sb)return toast("Still connecting. Try again in a second.");const email=val("in-email").toLowerCase(),pw=(document.getElementById("in-pass")||{}).value||"";
    if(!email||!pw){ui.err="Enter your email and password.";return render()}
@@ -825,6 +836,7 @@ document.addEventListener("change",e=>{if(e.target.id==="g-file"&&e.target.files
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="in-email")A.signin();if(e.key==="Enter"&&e.target.id==="in-pass")A.pwLogin();if(e.key==="Enter"&&e.target.id==="pw-new")A.savePw();if(e.key==="Enter"&&e.target.id==="chat-in")A.chat();if(e.key==="Escape"&&ui.upsell)A.upsellClose()});
 window.addEventListener("hashchange",render);
 render();
+(function(){const q=new URLSearchParams(location.search);if(q.get("token_hash")){ui.confirmLogin={token_hash:q.get("token_hash"),type:q.get("type")||"email"};history.replaceState(null,"","/"+location.hash)}})();
 (function(){const m=location.pathname.match(/^\/r\/([a-z0-9]{4,16})\/?$/i);if(m){try{localStorage.setItem("syg-ref",m[1].toLowerCase())}catch(e){}ui.invited=true;history.replaceState(null,"","/"+location.hash)}})();
 boot();
 </script>
