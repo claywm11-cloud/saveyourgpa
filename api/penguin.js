@@ -1,4 +1,5 @@
 import { json, getUser, isPremium, torontoDay } from "./_lib/common.js";
+import { findSa, gradePrompt } from "./_lib/content.js";
 
 // Daily limits per student. Free numbers match the site; Premium caps stop one
 // account from running up the bill.
@@ -13,7 +14,15 @@ export async function POST(req) {
   const me = await getUser(req);
   if (!me) return json({ error: "Sign in first." }, 401);
 
-  const { input, kind } = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => ({}));
+  const { kind } = body;
+  let { input } = body;
+  // Marking a built-in short answer: build the prompt here from the real rubric
+  // and model answer, which free students' browsers don't have.
+  if (kind === "grade" && body.ref) {
+    const item = findSa(body.ref.course, body.ref.id);
+    if (item) input = gradePrompt(item, String(body.answer || "").slice(0, 8000));
+  }
   if (!LIMITS.free[kind]) return json({ error: "Unknown request." }, 400);
 
   let messages;

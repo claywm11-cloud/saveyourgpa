@@ -1,4 +1,14 @@
 {
   "cleanUrls": true,
-  "rewrites": [{ "source": "/r/:code", "destination": "/" }]
+  "rewrites": [
+    {
+      "source": "/r/:code",
+      "destination": "/"
+    }
+  ],
+  "functions": {
+    "api/*.js": {
+      "includeFiles": "api/_lib/courses.json"
+    }
+  }
 }
