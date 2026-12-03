@@ -13,6 +13,15 @@ export async function POST(req) {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
   let customer = p.stripe_customer_id;
+  // A customer saved while Stripe was in test mode doesn't exist in live mode: start fresh.
+  if (customer) {
+    try {
+      const c = await stripe.customers.retrieve(customer);
+      if (c.deleted) customer = null;
+    } catch (e) {
+      customer = null;
+    }
+  }
   if (!customer) {
     const c = await stripe.customers.create({ email: p.email, name: p.name || undefined, metadata: { user_id: p.id } });
     customer = c.id;
