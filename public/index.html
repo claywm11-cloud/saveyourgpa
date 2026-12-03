@@ -317,12 +317,12 @@ async function afterLogin(session){if(ui.confirmLogin&&!ui.busy)ui.confirmLogin=
   const old=S;S=fresh();
   if(st.data&&st.data.data)applyCloud(st.data.data);
   else if(old.user&&old.user.email===u.email)applyCloud(old);
-  S.user={id:u.id,email:u.email,hasPw:!!(u.user_metadata&&u.user_metadata.has_password)||(()=>{try{return !!localStorage.getItem("syg-haspw-"+u.id)}catch(e){return false}})(),name:(me.profile&&me.profile.name)||(old.user&&old.user.name)||u.email.split("@")[0]};
+  S.user={id:u.id,email:u.email,hasPw:!!(u.user_metadata&&u.user_metadata.has_password)||(()=>{try{return !!localStorage.getItem("syg-haspw-"+u.id)}catch(e){return false}})(),name:(me.profile&&me.profile.name)||(u.user_metadata&&(u.user_metadata.full_name||u.user_metadata.name||"").split(" ")[0])||(old.user&&old.user.name)||u.email.split("@")[0]};
   applyProfile(me.profile);try{await loadContent()}catch(e){ui.contentErr=true}claimReferral();ui.picking=!S.enrolled.length;ui.loginMode=null;
-  let rs=false;try{rs=!!localStorage.getItem("syg-reset")}catch(e){}ui.needPw=rs?"reset":(!S.user.hasPw?"new":false);ui.pwPrompt=false;save();if(!ui.picking&&takeProFlag()){location.hash="plans"}render()}
+  let rs=false;try{rs=!!localStorage.getItem("syg-reset")}catch(e){}const viaMs=(u.app_metadata&&(u.app_metadata.provider==="azure"||(u.app_metadata.providers||[]).includes("azure")));ui.needPw=rs?"reset":(!S.user.hasPw&&!viaMs?"new":false);ui.pwPrompt=false;save();if(!ui.picking&&takeProFlag()){location.hash="plans"}render()}
 function takeProFlag(){try{if(localStorage.getItem("syg-want-pro")){localStorage.removeItem("syg-want-pro");return true}}catch(e){}return false}
 async function boot(){
-  try{const cfg=await(await fetch("/api/config")).json();sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey)}
+  try{const cfg=await(await fetch("/api/config")).json();sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);fetch(cfg.supabaseUrl+"/auth/v1/settings",{headers:{apikey:cfg.supabaseAnonKey}}).then(r=>r.json()).then(s=>{ui.msLogin=!!(s.external&&s.external.azure);if(!S.user)render()}).catch(()=>{})}
   catch(e){ui.err="Can't reach the server. Check your connection and refresh.";S.user=null;return render()}
   const{data}=await sb.auth.getSession();
   if(data.session){try{await afterLogin(data.session)}catch(e){toast("Couldn't load your account. Refresh to try again.")}}
@@ -685,12 +685,14 @@ function loginBox(){
  if(mode==="signup")return `<h3>${ui.wantPro?"Create your account to start your free Pro day":"Create your free account"}</h3>
    ${invited?`<p class="pill good" style="align-self:flex-start">A friend invited you to SaveYourGPA</p>`:""}
    ${ui.wantPro?`<p class="small muted">Your first day of Pro is free. You'll add a card, and it becomes $${PRICE} a month unless you cancel. We'll take you straight there once you're in.</p>`:""}
+   ${ui.msLogin?`<button class="btn lg" data-act="msLogin" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px"><svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>Continue with your Laurier Microsoft account</button><div class="row" style="gap:10px;align-items:center"><span style="flex:1;height:1px;background:var(--line)"></span><span class="small muted">or</span><span style="flex:1;height:1px;background:var(--line)"></span></div>`:""}
    <label>First name<input data-keep id="in-name" autocomplete="given-name" placeholder="Alex"></label>
    ${emailIn}${err}
    <button class="btn gold lg" data-act="signin" ${busy?"disabled":""}>${busy?"Sending link...":"Email me a sign-up link"}</button>
    <p class="small muted">We'll email you a link to confirm it's your Laurier email, then you'll make a password. By signing up you agree to our <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</p>
    <p class="small">Already have an account? <button class="linkbtn" data-act="loginMode" data-a="login">Log in</button></p>`;
  return `<h3>${ui.wantPro?"Log in to start your free Pro day":"Log in"}</h3>
+   ${ui.msLogin?`<button class="btn lg" data-act="msLogin" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px"><svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>Continue with your Laurier Microsoft account</button><div class="row" style="gap:10px;align-items:center"><span style="flex:1;height:1px;background:var(--line)"></span><span class="small muted">or</span><span style="flex:1;height:1px;background:var(--line)"></span></div>`:""}
    ${emailIn}
    <label>Password<input data-keep id="in-pass" type="password" autocomplete="current-password"></label>${err}
    <button class="btn gold lg" data-act="pwLogin" ${busy?"disabled":""}>${busy?"Logging in...":"Log in"}</button>
@@ -749,6 +751,7 @@ const A={
   hint(a){ui.hints[a]=true;render()},
   confirmBack(){ui.confirmLogin=null;render();A.jump("signup")},
   loginMode(a){ui.loginMode=a;ui.err="";render();const e=document.getElementById(a==="signup"?"in-name":"in-email");if(e&&!e.value)e.focus();else{const p=document.getElementById("in-pass");if(p)p.focus()}},
+  async msLogin(){if(!sb)return;const{error}=await sb.auth.signInWithOAuth({provider:"azure",options:{scopes:"openid email profile",redirectTo:location.origin+"/"}});if(error){ui.err="Microsoft login isn't working right now. Use your email instead.";render()}},
   startFree(){ui.loginMode="signup";ui.err="";render();A.jump("signup")},
   showLogin(){ui.loginMode="login";ui.err="";render();A.jump("signup")},
   async forgot(){if(!sb)return toast("Still connecting. Try again in a second.");const email=val("in-email").toLowerCase();
@@ -874,6 +877,7 @@ document.addEventListener("change",e=>{if(e.target.id==="g-file"&&e.target.files
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="in-email"){const m=ui.loginMode||"login";if(m==="forgot")A.forgot();else if(m==="signup")A.signin();else{const p=document.getElementById("in-pass");if(p)p.focus()}}if(e.key==="Enter"&&e.target.id==="in-pass")A.pwLogin();if(e.key==="Enter"&&e.target.id==="pw-new")A.savePw();if(e.key==="Enter"&&e.target.id==="chat-in")A.chat();if(e.key==="Escape"&&ui.upsell)A.upsellClose()});
 window.addEventListener("hashchange",render);
 render();
+(function(){const hq=new URLSearchParams(location.hash.slice(1)),eq=new URLSearchParams(location.search),ed=hq.get("error_description")||eq.get("error_description");if(ed){ui.err=/database error saving new user/i.test(ed)?"That Microsoft account isn't a Laurier student account. Use your @mylaurier.ca account.":"Microsoft login didn't finish. Try again, or use your email.";ui.loginMode="login";history.replaceState(null,"","/")}})();
 (function(){const q=new URLSearchParams(location.search);if(q.get("token_hash")){ui.confirmLogin={token_hash:q.get("token_hash"),type:q.get("type")||"email"};history.replaceState(null,"","/"+location.hash)}})();
 (function(){const m=location.pathname.match(/^\/r\/([a-z0-9]{4,16})\/?$/i);if(m){try{localStorage.setItem("syg-ref",m[1].toLowerCase())}catch(e){}ui.invited=true;history.replaceState(null,"","/"+location.hash)}})();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&pushT&&S.user&&S.user.id){clearTimeout(pushT);pushT=null;pushCloud()}});
