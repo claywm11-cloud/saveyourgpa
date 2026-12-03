@@ -438,7 +438,7 @@ function pickCourses(){return `<div class="top"><div class="wrap">${logo}</div><
 function shell(body){const r=route(),pr=premium();
  return `<div class="top"><div class="wrap">${logo}
   <div class="courses" aria-label="Your courses">${S.enrolled.map(c=>`<button class="chip ${c===S.cur?"on":""}" data-act="course" data-a="${esc(c)}">${esc(c)}</button>`).join("")}<button class="chip" data-act="addCourse" aria-label="Add or drop courses">+</button></div>
-  ${pr?`<span class="pill gold">Pro version${S.plan.renew?"":", "+timeLeft()}</span>`:`<button class="btn sm" data-act="go" data-a="refer">Refer a friend, get Pro</button><button class="btn gold sm" data-act="tryPremium">Try Pro</button>`}
+  ${pr?`<span class="pill gold">Pro version${S.plan.renew?"":", "+timeLeft()}</span>`:`<button class="btn sm" data-act="go" data-a="refer">Refer for Pro</button><button class="btn gold sm" data-act="tryPremium">Try Pro</button>`}
   <button class="btn ghost sm" data-act="signout">Sign out</button></div>
   <nav class="tabs">${tabsFor(C()).map(t=>`${t[0]===(C().noGrade?"tutor":"grade")?'<span class="tabsep" aria-hidden="true"></span>':""}<button class="tab ${t[0]===r?"on":""}" data-act="go" data-a="${t[0]}" ${t[0]===r?'aria-current="page"':""}>${t[1]}</button>`).join("")}</nav></div>
  <div class="wrap"><main class="stack">${body}</main></div>${footer()}`}
