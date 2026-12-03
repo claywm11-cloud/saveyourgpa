@@ -303,7 +303,7 @@ function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.user){
 let sb=null,pushT=null;
 function save(){try{const custom={};for(const k in S.courses)if(!DEFAULT[k])custom[k]=S.courses[k];localStorage.setItem(KEY,JSON.stringify(Object.assign({},S,{courses:custom})))}catch(e){}if(sb&&S.user&&S.user.id){clearTimeout(pushT);pushT=setTimeout(pushCloud,1200)}}
 function cloudData(){const custom={};for(const k in S.courses)if(!DEFAULT[k])custom[k]=S.courses[k];return{enrolled:S.enrolled,cur:S.cur,prog:S.prog,streak:S.streak,exams:S.exams,hours:S.hours,usage:S.usage,refs:S.refs,custom}}
-async function pushCloud(){try{await sb.from("user_state").upsert({user_id:S.user.id,data:cloudData(),updated_at:new Date().toISOString()})}catch(e){}}
+async function pushCloud(){pushT=null;try{await sb.from("user_state").upsert({user_id:S.user.id,data:cloudData(),updated_at:new Date().toISOString()})}catch(e){}}
 function applyCloud(d){for(const k of["enrolled","cur","prog","streak","exams","hours","usage","refs"])if(d[k]!=null)S[k]=d[k];if(d.custom)for(const k in d.custom)S.courses[k]=d.custom[k];S.enrolled=S.enrolled.filter(k=>S.courses[k]);if(S.cur&&!S.courses[S.cur])S.cur=S.enrolled[0]||null}
 function applyProfile(p){if(!p)return;S.plan={until:p.premium_until?Date.parse(p.premium_until):0,src:p.plan_src||"",renew:!!p.renew};S.trial={day:!!(p.trial_used||p.card_trial_used),week:!!p.card_trial_used};S.billing=!!p.has_billing;S.isAdmin=!!p.is_admin}
 async function api(path,body){const{data}=await sb.auth.getSession();const tok=data.session&&data.session.access_token;
@@ -317,7 +317,7 @@ async function afterLogin(session){if(ui.confirmLogin&&!ui.busy)ui.confirmLogin=
   const old=S;S=fresh();
   if(st.data&&st.data.data)applyCloud(st.data.data);
   else if(old.user&&old.user.email===u.email)applyCloud(old);
-  S.user={id:u.id,email:u.email,hasPw:!!(u.user_metadata&&u.user_metadata.has_password),name:(me.profile&&me.profile.name)||(old.user&&old.user.name)||u.email.split("@")[0]};
+  S.user={id:u.id,email:u.email,hasPw:!!(u.user_metadata&&u.user_metadata.has_password)||(()=>{try{return !!localStorage.getItem("syg-haspw-"+u.id)}catch(e){return false}})(),name:(me.profile&&me.profile.name)||(old.user&&old.user.name)||u.email.split("@")[0]};
   applyProfile(me.profile);try{await loadContent()}catch(e){ui.contentErr=true}claimReferral();ui.picking=!S.enrolled.length;ui.loginMode=null;
   let rs=false;try{rs=!!localStorage.getItem("syg-reset")}catch(e){}ui.needPw=rs?"reset":(!S.user.hasPw?"new":false);ui.pwPrompt=false;save();if(!ui.picking&&takeProFlag()){location.hash="plans"}render()}
 function takeProFlag(){try{if(localStorage.getItem("syg-want-pro")){localStorage.removeItem("syg-want-pro");return true}}catch(e){}return false}
@@ -695,7 +695,7 @@ function loginBox(){
    <label>Password<input data-keep id="in-pass" type="password" autocomplete="current-password"></label>${err}
    <button class="btn gold lg" data-act="pwLogin" ${busy?"disabled":""}>${busy?"Logging in...":"Log in"}</button>
    <p class="small"><button class="linkbtn" data-act="loginMode" data-a="forgot">Forgot your password?</button></p>
-   <p class="small" style="border-top:1px solid var(--line);padding-top:12px;margin:0">New to SaveYourGPA? <button class="linkbtn" data-act="loginMode" data-a="signup"><strong>Create a free account</strong></button></p>`}
+   <div class="stack" style="border-top:1px solid var(--line);padding-top:14px;gap:8px"><span class="small muted">New to SaveYourGPA?</span><button class="btn lg" data-act="loginMode" data-a="signup" style="width:100%">Create a free account</button></div>`}
 function setPasswordScreen(){const reset=ui.needPw==="reset";
  return `<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack" style="max-width:520px;margin:40px auto">
  <div class="card stack" style="align-items:flex-start">${penguin(80)}
@@ -767,10 +767,10 @@ const A={
   async savePw(){const pw=(document.getElementById("pw-new")||{}).value||"";if(pw.length<8){ui.pwErr="Use at least 8 characters.";return render()}
    ui.pwErr="";ui.busy="pw";render();const{error}=await sb.auth.updateUser({password:pw,data:{has_password:true}});ui.busy="";
    if(error){ui.pwErr=/reauth|recent/i.test(error.message)?"For security, log out and log back in with an email link, then set your password.":/weak|pwned|leak/i.test(error.message)?"That password is too easy to guess. Try a longer one.":"Couldn't save it. "+error.message;return render()}
-   S.user.hasPw=true;ui.pwPrompt=false;ui.needPw=false;try{localStorage.removeItem("syg-reset")}catch(e){}save();render();toast("Password saved. Log in with your email and password from now on.")},
+   S.user.hasPw=true;ui.pwPrompt=false;ui.needPw=false;try{localStorage.setItem("syg-haspw-"+S.user.id,"1")}catch(e){}try{localStorage.removeItem("syg-reset")}catch(e){}save();render();toast("Password saved. Log in with your email and password from now on.")},
   async signout(){clearTimeout(pushT);if(S.user&&S.user.id)await pushCloud();try{await sb.auth.signOut()}catch(e){}S=fresh();try{localStorage.removeItem(KEY)}catch(e){}location.hash="home";render()},
  enrol(a){const i=S.enrolled.indexOf(a);if(i<0)S.enrolled.push(a);else S.enrolled.splice(i,1);save();render()},
- doneEnrol(){ui.picking=false;if(!S.enrolled.includes(S.cur))S.cur=S.enrolled[0];save();if(takeProFlag())return go("plans");go("home")},
+ doneEnrol(){ui.picking=false;if(!S.enrolled.includes(S.cur))S.cur=S.enrolled[0];save();clearTimeout(pushT);if(S.user&&S.user.id)pushCloud();if(takeProFlag())return go("plans");go("home")},
  wantPro(){if(S.user)return go("plans");try{localStorage.setItem("syg-want-pro","1")}catch(e){}ui.wantPro=true;ui.loginMode="signup";render();A.jump("signup")},
  addCourse(){ui.picking=true;render()},
  course(a){S.cur=a;ui.quiz=null;ui.mock=null;ui.sa={};ui.tplOpen=null;ui.tplRes=null;ui.card.i=0;ui.card.flip=false;ui.draft=null;save();render()},
@@ -876,6 +876,7 @@ window.addEventListener("hashchange",render);
 render();
 (function(){const q=new URLSearchParams(location.search);if(q.get("token_hash")){ui.confirmLogin={token_hash:q.get("token_hash"),type:q.get("type")||"email"};history.replaceState(null,"","/"+location.hash)}})();
 (function(){const m=location.pathname.match(/^\/r\/([a-z0-9]{4,16})\/?$/i);if(m){try{localStorage.setItem("syg-ref",m[1].toLowerCase())}catch(e){}ui.invited=true;history.replaceState(null,"","/"+location.hash)}})();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&pushT&&S.user&&S.user.id){clearTimeout(pushT);pushT=null;pushCloud()}});
 boot();
 </script>
 </body>
