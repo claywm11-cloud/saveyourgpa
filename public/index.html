@@ -709,9 +709,9 @@ function setPasswordScreen(){const reset=ui.needPw==="reset";
  </div></main></div>`}
 function confirmLoginScreen(){const c=ui.confirmLogin;
  return `<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack" style="max-width:520px;margin:40px auto">
- <div class="card stack" style="align-items:flex-start">${penguin(80)}<h2 style="margin:0">${c.err?"That link didn't work":"One tap to log in"}</h2>
- <p class="muted">${c.err?esc(c.err):"Tap the button to finish logging in to SaveYourGPA."}</p>
- ${c.err?`<button class="btn gold lg" data-act="confirmBack">Send a new link</button>`:`<button class="btn gold lg" data-act="confirmLogin" ${ui.busy==="confirm"?"disabled":""}>${ui.busy==="confirm"?"Logging in...":"Log in"}</button>`}
+ <div class="card stack" style="align-items:flex-start">${penguin(80)}<h2 style="margin:0">${c.err?"That link didn't work":c.type==="recovery"?"Reset your password":"One tap to log in"}</h2>
+ <p class="muted">${c.err?esc(c.err):c.type==="recovery"?"Tap the button, then you'll pick a new password.":"Tap the button to finish logging in to SaveYourGPA."}</p>
+ ${c.err?`<button class="btn gold lg" data-act="confirmBack">Send a new link</button>`:`<button class="btn gold lg" data-act="confirmLogin" ${ui.busy==="confirm"?"disabled":""}>${ui.busy==="confirm"?"Logging in...":c.type==="recovery"?"Continue":"Log in"}</button>`}
  </div></main></div>`}
 function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
  return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><span class="pill gold" style="align-self:flex-start">Pro</span><h3 id="up-t" style="font-size:1.3rem">${esc(u.title)}</h3><p class="muted">${esc(u.msg)}</p></div></div>
@@ -747,7 +747,7 @@ const A={
   async confirmLogin(){const c=ui.confirmLogin;if(!c||!sb)return;ui.busy="confirm";render();
    const{data,error}=await sb.auth.verifyOtp({token_hash:c.token_hash,type:c.type});ui.busy="";
    if(error||!data.session){c.err="It may have expired or already been used. Links work once and last 1 hour.";return render()}
-   ui.confirmLogin=null;try{await afterLogin(data.session)}catch(e){location.reload()}},
+   if(c.type==="recovery"){try{localStorage.setItem("syg-reset","1")}catch(e){}}ui.confirmLogin=null;try{await afterLogin(data.session)}catch(e){location.reload()}},
   hint(a){ui.hints[a]=true;render()},
   confirmBack(){ui.confirmLogin=null;render();A.jump("signup")},
   loginMode(a){ui.loginMode=a;ui.err="";render();const e=document.getElementById(a==="signup"?"in-name":"in-email");if(e&&!e.value)e.focus();else{const p=document.getElementById("in-pass");if(p)p.focus()}},
@@ -757,7 +757,7 @@ const A={
   async forgot(){if(!sb)return toast("Still connecting. Try again in a second.");const email=val("in-email").toLowerCase();
    if(!new RegExp("^[^@\\s]+@"+SCHOOL_DOMAIN.replace(".","\\.")+"$").test(email)){ui.err="Use your Laurier email, ending in @"+SCHOOL_DOMAIN+".";return render()}
    ui.err="";ui.busy="otp";render();try{localStorage.setItem("syg-reset","1")}catch(e){}
-   const{error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});ui.busy="";
+   const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+"/"});ui.busy="";
    if(error){try{localStorage.removeItem("syg-reset")}catch(e){}ui.err=/signups not allowed|not found|otp_disabled/i.test(error.message)?"There's no account with that email yet. Create a free account instead.":/rate|seconds/i.test(error.message)?"Too many emails sent. Wait a minute and try again.":"Couldn't send the email. "+error.message;return render()}
    ui.otp={email};render();A.watchLogin()},
   async pwLogin(){if(!sb)return toast("Still connecting. Try again in a second.");const email=val("in-email").toLowerCase(),pw=(document.getElementById("in-pass")||{}).value||"";
