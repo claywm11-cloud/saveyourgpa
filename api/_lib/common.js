@@ -30,7 +30,7 @@ export const isPremium = (p) =>
 export const torontoDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
 // Accounts that can see the Admin page and the content editor.
-const ADMINS = (process.env.ADMIN_EMAILS || "meis3042@mylaurier.ca")
+const ADMINS = (process.env.ADMIN_EMAILS || "meis3042@mylaurier.ca,nixo4042@mylaurier.ca")
   .toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
 export const isAdmin = (p) => !!(p && ADMINS.includes(String(p.email).toLowerCase()));
 
