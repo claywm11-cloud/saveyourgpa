@@ -362,7 +362,7 @@ function keywordGrade(item,text){const t=norm(text);const hits=item.rubric.map(r
   const n=hits.filter(Boolean).length;return{score:Math.round(n/item.rubric.length*item.marks),marks:item.marks,hits,by:"kw",feedback:n===hits.length?"You hit every point on the rubric.":"You covered "+n+" of "+hits.length+" rubric points.",improve:""}}
 async function askAI(prompt,kind,extra){const r=await AI(prompt,Object.assign({kind:kind||"grade"},extra||{}));const t=r.text||"";const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<0)throw new Error("bad");return JSON.parse(t.slice(a,b+1))}
 async function gradeSA(item,text){
-  try{const r=await askAI("You are Professor Penguin, a fair, encouraging university marker. Mark the student's answer against the rubric. Reply with JSON only: {\"score\":number,\"hits\":[true or false per rubric point, in order],\"feedback\":\"2-3 sentences on what was good and what was missing\",\"improve\":\"one concrete thing to do next time\"}. For calculations and journal entries, give the mark for the right method and amount, accept equivalent account names, and do not penalise the same error twice.\n\nQuestion ("+item.marks+" marks): "+item.q+(item.data?"\nInformation given:\n"+item.data:"")+"\nRubric points:\n"+item.rubric.map((r,i)=>(i+1)+". "+r.pt).join("\n")+"\nModel answer: "+item.model+"\n\nStudent answer:\n"+text,"grade",{ref:{course:item.id.split("-sa-")[0],id:item.id},answer:text});
+  try{const r=await askAI(null,"grade",{ref:{course:item.id.split("-sa-")[0],id:item.id},answer:text,item:{q:item.q,data:item.data||"",marks:item.marks,rubric:item.rubric.map(r=>({pt:r.pt})),model:item.model||""}});
     return{score:Math.max(0,Math.min(item.marks,Math.round(Number(r.score)||0))),marks:item.marks,hits:item.rubric.map((_,i)=>!!(r.hits||[])[i]),by:"ai",feedback:String(r.feedback||""),improve:String(r.improve||"")}}
   catch(e){return keywordGrade(item,text)}}
 
@@ -658,7 +658,7 @@ function askUI(){const u=usage(),left=Math.max(0,LIMITS.askPerDay-u.ask);
  if(!ui.ask)return `<button class="fab" data-act="askToggle" aria-label="Ask Professor Penguin"><span class="face">${penguin(38)}</span><span class="lbl">Ask Professor Penguin</span></button>`;
  return `<div class="askpanel" role="dialog" aria-label="Ask Professor Penguin"><div class="row between" style="flex-wrap:nowrap"><div class="row" style="flex-wrap:nowrap;gap:8px">${penguin(40)}<div><strong style="font-family:var(--display)">Professor Penguin</strong><div class="small muted">${pr()?"Unlimited questions":left+" of "+LIMITS.askPerDay+" free question"+(LIMITS.askPerDay===1?"":"s")+" left today"}</div></div></div><button class="btn sm ghost" data-act="askToggle" aria-label="Close chat">Close</button></div>
  ${AI?`<div class="chat" id="ask-log">${ui.chat.map(m=>`<div class="msg ${m.role==="user"?"u":"a"}">${esc(m.content)}</div>`).join("")||`<div class="msg a">Ask me anything about ${esc(S.cur)}. ${esc(C().askHint||"Try: explain a margin call with numbers.")}</div>`}${ui.busy==="chat"?'<div class="msg a">Thinking...</div>':""}</div>
- <div class="row" style="flex-wrap:nowrap"><input id="chat-in" data-keep placeholder="Type your question" aria-label="Your question"><button class="btn" data-act="chat" ${ui.busy==="chat"?"disabled":""}>Ask</button></div>`
+ <div class="row" style="flex-wrap:nowrap"><input id="chat-in" maxlength="2000" data-keep placeholder="Type your question" aria-label="Your question"><button class="btn" data-act="chat" ${ui.busy==="chat"?"disabled":""}>Ask</button></div>`
  :'<p class="muted">The chat needs the AI connection, which is not available in this view. It turns on once the live site has its AI key.</p>'}</div>`}
 
 function needPremium(title,msg){ui.upsell={title,msg};render()}
@@ -818,7 +818,7 @@ const A={
  async gradeWork(){const work=val("g-work"),rubric=val("g-rubric"),type=val("g-type");if(work.length<80)return toast("Paste at least a paragraph of your work.");
   if(!pr()&&S.usage.upload>=LIMITS.upload)return needPremium("You used your free upload.","Pro grades unlimited essays, slideshows and presentations against your rubric.")
   ui.busy="grade";render();const words=work.split(/\s+/).length;
-  try{const r=await askAI("You are Professor Penguin, a fair university marker for "+C().code+". Grade this "+type+" against the rubric. If no rubric is given, use clarity, argument, evidence and structure. Reply with JSON only: {\"overall\":\"mark such as 72% or B\",\"summary\":\"3 sentences\",\"rows\":[{\"criterion\":\"\",\"mark\":\"\",\"comment\":\"\"}],\"fixes\":[\"three specific fixes\"]}.\n\nRubric:\n"+(rubric||"(none given)")+"\n\nStudent work:\n"+work.slice(0,24000),"upload");
+  try{const r=await askAI(null,"upload",{work:work.slice(0,24000),rubric,type,course:C().code});
    ui.grade={title:"Estimated mark: "+String(r.overall||"see below"),summary:String(r.summary||""),rows:(r.rows||[]).map(x=>({criterion:String(x.criterion||""),mark:String(x.mark||""),comment:String(x.comment||"")})),fixes:(r.fixes||[]).map(String)};S.usage.upload++}
   catch(e){ui.grade={title:"I could not mark this here.",summary:"Full marking needs the AI connection, which is not available in this view. Your work is "+words+" words long. This did not use up your free upload.",rows:[],fixes:[]}}
   ui.busy="";save();render()},
@@ -859,7 +859,7 @@ const A={
   if(t==="notes"){if(!val("m-title")||!val("m-body"))return toast("Add a title and the note text.");x={title:val("m-title"),topic:val("m-topic")||"General",tag:val("m-tag"),body:val("m-body")}}
   x.id=newId(t);c[t].push(x);save();document.querySelectorAll('[id^="m-"][data-keep]').forEach(e=>{if(e.id!=="m-ans"&&e.id!=="m-marks")e.value=""});toast("Added to "+c.code+".")},
  async draft(){const src=val("d-src");if(src.length<200)return toast("Paste at least a few paragraphs.");ui.busy="draft";render();
-  try{const r=await askAI("From the course material below, write study content for university students. Reply with JSON only: {\"mcq\":[{\"topic\":\"\",\"q\":\"\",\"options\":[\"\",\"\",\"\",\"\"],\"answer\":0,\"explain\":\"\"}],\"cards\":[{\"front\":\"\",\"back\":\"\"}],\"blanks\":[{\"text\":\"sentence with ___\",\"answer\":\"\"}]}. Write 8 mcq, 6 cards and 5 blanks. answer is the index of the correct option. Use only facts in the material.\n\nMaterial:\n"+src.slice(0,24000),"draft");
+  try{const r=await askAI(null,"draft",{src:src.slice(0,24000)});
    ui.draft={mcq:(r.mcq||[]).filter(q=>q&&q.q&&Array.isArray(q.options)&&q.options.length>1&&q.answer>=0&&q.answer<q.options.length).map(q=>({topic:String(q.topic||"General"),q:String(q.q),options:q.options.map(String),answer:Number(q.answer),explain:String(q.explain||"")})),
     cards:(r.cards||[]).filter(k=>k&&k.front&&k.back).map(k=>({front:String(k.front),back:String(k.back)})),blanks:(r.blanks||[]).filter(b=>b&&b.text&&b.answer&&String(b.text).includes("___")).map(b=>({text:String(b.text),answer:String(b.answer)}))}}
   catch(e){ui.busy="";return toast("The draft did not come back. Try again.")}
