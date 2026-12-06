@@ -688,7 +688,7 @@ function loginBox(){
  const busy=ui.busy==="otp";
  const emailIn=`<label>Laurier email<input data-keep id="in-email" type="email" autocomplete="email" placeholder="you@${SCHOOL_DOMAIN}"></label>`;
  if(ui.otp)return `<h3>Check your email</h3>
-   <p>We sent a link to <strong>${esc(ui.otp.email)}</strong>. Open it on this device and tap <strong>Log in</strong>.</p>
+   ${ui.otp.queued?`<p>Lots of students are signing up right now, so your email is in line. We'll send your link to <strong>${esc(ui.otp.email)}</strong> within the hour. You don't need to do anything else.</p>`:`<p>We sent a link to <strong>${esc(ui.otp.email)}</strong>. Open it on this device and tap <strong>Log in</strong>.</p>`}
    <p class="small"><strong>Don't see it?</strong> It can take a minute, so refresh your inbox, and check your <strong>Junk</strong> folder. If it's there, mark it "Not junk."</p>
    <p class="small muted">After you tap the link, this page should log you in by itself. If it doesn't, refresh this page.</p>
    <button class="btn sm ghost" data-act="otpBack">Use a different email or send it again</button>`;
@@ -751,7 +751,9 @@ const A={
    if(!name){ui.err="Enter your first name.";return render()}
    if(!new RegExp("^[^@\\s]+@"+SCHOOL_DOMAIN.replace(".","\\.")+"$").test(email)){ui.err="Use your Laurier email, ending in @"+SCHOOL_DOMAIN+".";return render()}
    ui.err="";ui.busy="otp";render();const{error}=await sb.auth.signInWithOtp({email,options:{data:{name},shouldCreateUser:true,emailRedirectTo:location.origin+"/"}});ui.busy="";
-   if(error){ui.err=/rate|seconds/i.test(error.message)?"Too many emails sent. Wait a minute and try again.":"Couldn't send the email. "+error.message;return render()}
+   if(error){if(/seconds/i.test(error.message)){ui.err="We just sent you an email. Wait a minute before asking for another one.";return render()}
+    try{await fetch("/api/retry-emails",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({queue:{email,kind:"signup",name}})})}catch(e){}
+    ui.otp={email,name,queued:true};render();A.watchLogin();return}
    ui.otp={email,name};render();A.watchLogin()},
   watchLogin(){clearInterval(ui.otpWatch);ui.otpWatch=setInterval(async()=>{if(!ui.otp)return clearInterval(ui.otpWatch);const{data}=await sb.auth.getSession();if(data.session){clearInterval(ui.otpWatch);ui.otp=null;try{await afterLogin(data.session)}catch(e){location.reload()}}},3000)},
   async verify(){const code=val("in-code").replace(/\s/g,"");if(!/^\d{6,10}$/.test(code)){ui.err="Enter the code from your email.";return render()}
@@ -773,7 +775,10 @@ const A={
    if(!new RegExp("^[^@\\s]+@"+SCHOOL_DOMAIN.replace(".","\\.")+"$").test(email)){ui.err="Use your Laurier email, ending in @"+SCHOOL_DOMAIN+".";return render()}
    ui.err="";ui.busy="otp";render();try{localStorage.setItem("syg-reset","1")}catch(e){}
    const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+"/"});ui.busy="";
-   if(error){try{localStorage.removeItem("syg-reset")}catch(e){}ui.err=/signups not allowed|not found|otp_disabled/i.test(error.message)?"There's no account with that email yet. Create a free account instead.":/rate|seconds/i.test(error.message)?"Too many emails sent. Wait a minute and try again.":"Couldn't send the email. "+error.message;return render()}
+   if(error){try{localStorage.removeItem("syg-reset")}catch(e){}if(/signups not allowed|not found|otp_disabled/i.test(error.message)){ui.err="There's no account with that email yet. Create a free account instead.";return render()}
+    if(/seconds/i.test(error.message)){ui.err="We just sent you an email. Wait a minute before asking for another one.";return render()}
+    try{localStorage.setItem("syg-reset","1");await fetch("/api/retry-emails",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({queue:{email,kind:"recovery"}})})}catch(e){}
+    ui.otp={email,queued:true};render();A.watchLogin();return}
    ui.otp={email};render();A.watchLogin()},
   async pwLogin(){if(!sb)return toast("Still connecting. Try again in a second.");const email=val("in-email").toLowerCase(),pw=(document.getElementById("in-pass")||{}).value||"";
    if(!email||!pw){ui.err="Enter your email and password.";return render()}
