@@ -21,7 +21,12 @@ export async function GET(req) {
   const { count: referrals = 0 } = await db.from("referrals").select("referee", { count: "exact", head: true });
 
   const pro = (p) => p.premium_until && new Date(p.premium_until).getTime() + (p.renew ? 864e5 : 0) > now;
-  const paying = profiles.filter((p) => pro(p) && p.stripe_subscription_id && p.renew).length;
+  // Matches Stripe: "paying" means a paid month (not a $0 trial), team accounts left out.
+  const subbed = profiles.filter((p) => pro(p) && p.stripe_subscription_id && !isAdmin(p));
+  const paidSubs = subbed.filter((p) => p.plan_src !== "1-day free trial");
+  const paying = paidSubs.length;
+  const cancelling = paidSubs.filter((p) => !p.renew).length;
+  const onTrial = subbed.filter((p) => p.plan_src === "1-day free trial").length;
   const proNow = profiles.filter(pro).length;
   const teamPro = profiles.filter((p) => pro(p) && isAdmin(p)).length;
 
@@ -69,14 +74,22 @@ export async function GET(req) {
   try {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     const subs = await stripe.subscriptions.list({ status: "active", limit: 100 });
+    const trials = await stripe.subscriptions.list({ status: "trialing", limit: 100 });
+    const bal = await stripe.balance.retrieve();
+    const sumBal = (arr) => (arr || []).filter((b) => b.currency === "cad").reduce((n, b) => n + b.amount, 0) / 100;
     const charges = await stripe.charges.list({ created: { gte: Math.floor((now - 30 * 864e5) / 1000) }, limit: 100 });
     const ok = charges.data.filter((c) => c.paid && c.status === "succeeded");
     const gross = ok.reduce((n, c) => n + c.amount, 0);
     const refunded = ok.reduce((n, c) => n + (c.amount_refunded || 0), 0);
     money = {
       live: !String(process.env.STRIPE_SECRET_KEY || "").startsWith("sk_test"),
-      activeSubs: subs.data.length,
-      mrr: subs.data.reduce((n, s) => n + (s.items.data[0]?.price?.unit_amount || 0), 0) / 100,
+      activeSubs: subs.data.filter((x) => !x.cancel_at_period_end).length,
+      cancellingSubs: subs.data.filter((x) => x.cancel_at_period_end).length,
+      trialSubs: trials.data.filter((x) => !x.cancel_at_period_end).length,
+      // Only subscriptions that will actually renew next month.
+      mrr: subs.data.filter((x) => !x.cancel_at_period_end).reduce((n, x) => n + (x.items.data[0]?.price?.unit_amount || 0), 0) / 100,
+      balanceAvailable: sumBal(bal.available),
+      balancePending: sumBal(bal.pending),
       last30: (gross - refunded) / 100,
       refunds30: refunded / 100,
     };
@@ -93,6 +106,8 @@ export async function GET(req) {
     proNow,
     teamPro,
     paying,
+    cancelling,
+    onTrial,
     referrals,
     study,
     signups,
