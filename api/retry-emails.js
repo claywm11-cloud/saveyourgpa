@@ -5,15 +5,16 @@ import { json, admin } from "./_lib/common.js";
 //
 // 1. When the site can't send a sign-up or reset email (for example the daily email
 //    limit is used up), the page saves the request here instead of showing an error.
-// 2. Every hour Supabase calls this with the secret key. It sends each saved request
-//    once, as soon as the email service accepts it, then marks it done.
-//    Students whose email went out fine but who never clicked it are NOT emailed again:
-//    re-sending to them used most of the daily limit and didn't help.
+// 2. Every hour Supabase calls this with the secret key. It:
+//    - sends each saved request once, as soon as the email service accepts it, and
+//    - sends ONE follow-up to a student who signed up but didn't confirm within 2 hours.
+//    Every student is emailed this way at most once. Nobody gets a second follow-up.
 
 const DOMAIN = "@mylaurier.ca";
 const PER_RUN = 15;
 const MAX_TRIES = 3;
 const GAP_MIN = 90;
+const FOLLOW_UP_MIN = 120; // wait this long after the first email before the one follow-up
 const WINDOW_DAYS = 3;
 
 const site = () => process.env.SITE_URL || "https://www.saveyourgpa.ca";
@@ -64,6 +65,19 @@ export async function POST(req) {
   }
   const byEmail = new Map(users.map((u) => [String(u.email).toLowerCase(), u]));
   const since = ago(WINDOW_DAYS * 1440);
+
+  // One follow-up for students who didn't confirm their first email within 2 hours.
+  // Anyone already in the list (followed up before, or saved after a failed send) is skipped.
+  for (const u of users) {
+    if (u.email_confirmed_at) continue;
+    const created = new Date(u.created_at).getTime();
+    const firstEmail = new Date(u.confirmation_sent_at || u.created_at).getTime();
+    if (created < Date.now() - WINDOW_DAYS * 864e5 || firstEmail > Date.now() - FOLLOW_UP_MIN * 60000) continue;
+    await db.from("email_queue").upsert(
+      { email: String(u.email).toLowerCase(), kind: "signup", name: u.user_metadata?.name || "" },
+      { onConflict: "email", ignoreDuplicates: true }
+    );
+  }
 
   const { data: rows = [] } = await db
     .from("email_queue")
