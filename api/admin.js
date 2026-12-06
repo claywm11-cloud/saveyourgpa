@@ -23,6 +23,7 @@ export async function GET(req) {
   const pro = (p) => p.premium_until && new Date(p.premium_until).getTime() + (p.renew ? 864e5 : 0) > now;
   const paying = profiles.filter((p) => pro(p) && p.stripe_subscription_id && p.renew).length;
   const proNow = profiles.filter(pro).length;
+  const teamPro = profiles.filter((p) => pro(p) && isAdmin(p)).length;
 
   // Sign-ups per day, last 30 days.
   const signups = {};
@@ -35,6 +36,25 @@ export async function GET(req) {
   // Courses students picked.
   const courses = {};
   for (const s of states) for (const c of (s.data && s.data.enrolled) || []) courses[c] = (courses[c] || 0) + 1;
+
+  // Studying: questions answered and mock exams finished, from saved progress.
+  const study = { answered: 0, blanks: 0, mocks: 0, mocks7: 0, mockAvg: 0, mocksBy: {} };
+  let pctSum = 0;
+  for (const s of states) {
+    const prog = (s.data && s.data.prog) || {};
+    for (const [code, p] of Object.entries(prog)) {
+      if (!p || typeof p !== "object") continue;
+      for (const r of Object.values(p.mcq || {})) if (Array.isArray(r)) study.answered += (Number(r[0]) || 0) + (Number(r[1]) || 0);
+      study.blanks += Object.keys(p.blanks || {}).length;
+      for (const m of Array.isArray(p.mocks) ? p.mocks : []) {
+        study.mocks++;
+        study.mocksBy[code] = (study.mocksBy[code] || 0) + 1;
+        if (now - Number(m.t) < 7 * 864e5) study.mocks7++;
+        if (m.total) pctSum += m.got / m.total;
+      }
+    }
+  }
+  study.mockAvg = study.mocks ? Math.round((pctSum / study.mocks) * 100) : 0;
 
   // Professor Penguin use, last 30 days.
   const ai = { chat: 0, grade: 0, upload: 0, draft: 0 };
@@ -71,8 +91,10 @@ export async function GET(req) {
     new7: profiles.filter((p) => now - new Date(p.created_at).getTime() < 7 * 864e5).length,
     active7,
     proNow,
+    teamPro,
     paying,
     referrals,
+    study,
     signups,
     courses,
     ai,
