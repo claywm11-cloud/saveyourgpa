@@ -1,17 +1,17 @@
 import { json, admin } from "./_lib/common.js";
 
-// Makes sure every student who asked for an email gets one.
+// Makes sure every student who asked for an email gets one, without wasting the daily
+// email limit.
 //
 // 1. When the site can't send a sign-up or reset email (for example the daily email
 //    limit is used up), the page saves the request here instead of showing an error.
-// 2. Every hour Supabase calls this with the secret key. It re-sends to:
-//    - saved requests that never went out, and
-//    - students who signed up but never confirmed (their email may never have arrived).
-//    Each student gets at most 3 retries, spaced at least 90 minutes apart, for 3 days.
-//    If the email service refuses (limit reached), the run stops and tries next hour.
+// 2. Every hour Supabase calls this with the secret key. It sends each saved request
+//    once, as soon as the email service accepts it, then marks it done.
+//    Students whose email went out fine but who never clicked it are NOT emailed again:
+//    re-sending to them used most of the daily limit and didn't help.
 
 const DOMAIN = "@mylaurier.ca";
-const PER_RUN = 25;
+const PER_RUN = 15;
 const MAX_TRIES = 3;
 const GAP_MIN = 90;
 const WINDOW_DAYS = 3;
@@ -64,13 +64,6 @@ export async function POST(req) {
   }
   const byEmail = new Map(users.map((u) => [String(u.email).toLowerCase(), u]));
   const since = ago(WINDOW_DAYS * 1440);
-  for (const u of users) {
-    if (u.email_confirmed_at || new Date(u.created_at).getTime() < Date.now() - WINDOW_DAYS * 864e5) continue;
-    await db.from("email_queue").upsert(
-      { email: String(u.email).toLowerCase(), kind: "signup", name: u.user_metadata?.name || "" },
-      { onConflict: "email", ignoreDuplicates: true }
-    );
-  }
 
   const { data: rows = [] } = await db
     .from("email_queue")
@@ -97,7 +90,7 @@ export async function POST(req) {
     const status = await send(q.kind, q.email, q.name);
     if (status === 200) {
       await db.from("email_queue")
-        .update({ tries: q.tries + 1, last_try: new Date().toISOString(), done: q.kind === "recovery" })
+        .update({ tries: q.tries + 1, last_try: new Date().toISOString(), done: true })
         .eq("email", q.email);
       out.sent.push(q.email);
     } else {
