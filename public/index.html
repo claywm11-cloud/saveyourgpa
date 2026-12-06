@@ -410,14 +410,15 @@ function planCards(inApp){const cc=inApp&&S.courses[S.cur]||{},ng=!!cc.noGrade,t
   ${inApp?`<div class="row">${S.trial.day?"":`<button class="btn gold" data-act="trialDay">Try 1 day free</button>`}<button class="btn ghost" data-act="subscribe">Subscribe, $${PRICE} a month</button></div>${S.trial.day?"":`<p class="small muted">Free day: you add a card, and after 24 hours it becomes $${PRICE} a month unless you cancel.</p>`}`:""}</div></div>`}
 
 const ICON=d=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const footer=()=>`<footer class="foot"><div class="wrap">${logo}<p class="small muted" style="max-width:60ch">SaveYourGPA is an independent study tool. It is not affiliated with or endorsed by Wilfrid Laurier University.</p><p class="small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/refunds">Refunds</a> · <a href="mailto:claywm11@gmail.com">Contact</a></p></div></footer>`;
+const footer=()=>`<footer class="foot"><div class="wrap">${logo}<p class="small muted" style="max-width:60ch">SaveYourGPA is an independent study tool made by students. It is not affiliated with, endorsed by or connected to Wilfrid Laurier University, laurierfinals.com or bu111midterm.com.</p><p class="small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/refunds">Refunds</a> · <a href="mailto:claywm11@gmail.com">Contact</a></p></div></footer>`;
 function landing(){const b=DEFAULT.BU111;
  return `<div class="top"><div class="wrap">${logo}<span style="flex:1"></span><button class="btn sm ghost" data-act="showLogin">Log in</button><button class="btn sm ghost" data-act="wantPro">Try Pro</button><button class="btn sm gold" data-act="startFree">Start free</button></div></div>
 <div class="wrap"><section class="hero">
  <div class="stack" style="gap:18px"><span class="eyebrow">Built for Laurier students, course by course</span>
   <h1>Walk into the exam already knowing <em>your mark</em>.</h1>
   <p class="muted" style="font-size:1.12rem;max-width:34em">Practice questions, notes and mock exams built course by course. Professor Penguin marks your short answers and tells you exactly what to fix.</p>
-  <div class="card stack signup" id="signup">${loginBox()}</div></div>
+  <div class="card stack signup" id="signup">${loginBox()}</div>
+  <p class="small muted" style="max-width:34em;margin-top:-6px">Not affiliated with, endorsed by or connected to Wilfrid Laurier University, laurierfinals.com or bu111midterm.com. Made independently by students. <a href="/terms">Terms</a></p></div>
  <div class="stack" style="align-items:center;gap:0"><div class="stage">${penguin(220)}
    <div class="floaty f1" aria-hidden="true"><span class="pill good">Correct</span><span>Margin call: $560</span></div>
    <div class="floaty f2" aria-hidden="true"><div class="ring" style="--p:82"><div>82%</div></div><span>Exam readiness<small>BU111</small></span></div>
