@@ -440,7 +440,7 @@ function pickCourses(){return `<div class="top"><div class="wrap">${logo}</div><
 function shell(body){const r=route(),pr=premium();
  return `<div class="top"><div class="wrap">${logo}
   <div class="courses" aria-label="Your courses">${S.enrolled.map(c=>`<button class="chip ${c===S.cur?"on":""}" data-act="course" data-a="${esc(c)}">${esc(c)}</button>`).join("")}<button class="chip" data-act="addCourse" aria-label="Add or drop courses">+</button></div>
-  ${pr?(onTrial()?`<span class="pill gold">Free Pro day, ${timeLeft()}</span><button class="btn gold sm" data-act="buyNow">Buy Pro</button>`:`<span class="pill gold">Pro version${S.plan.renew?"":", "+timeLeft()}</span>`):`<button class="btn sm" data-act="go" data-a="refer"><span class="wide-only">Refer a friend for Pro</span><span class="narrow-only">Refer for Pro</span></button><button class="btn gold sm" data-act="tryPremium">Try Pro</button>`}
+  ${pr?`<span class="pill gold">Pro version${S.plan.renew?"":", "+timeLeft()}</span>`:`<button class="btn sm" data-act="go" data-a="refer"><span class="wide-only">Refer a friend for Pro</span><span class="narrow-only">Refer for Pro</span></button><button class="btn gold sm" data-act="tryPremium">Try Pro</button>`}
   <button class="btn ghost sm" data-act="signout">Sign out</button></div>
   <nav class="tabs">${tabsFor(C()).map(t=>`${t[0]===(C().noGrade?"tutor":"grade")?'<span class="tabsep" aria-hidden="true"></span>':""}<button class="tab ${t[0]===r?"on":""}" data-act="go" data-a="${t[0]}" ${t[0]===r?'aria-current="page"':""}>${t[1]}</button>`).join("")}</nav></div>
  <div class="wrap"><main class="stack">${body}</main></div>${footer()}`}
@@ -464,7 +464,6 @@ const hasTpl=c=>!!(c&&c.templates&&c.templates.length);
 const tabsFor=c=>TABS.filter(t=>!((t[0]==="admin"||t[0]==="manage")&&!S.isAdmin)&&!(t[0]==="grade"&&c.noGrade)&&!(t[0]==="templates"&&!hasTpl(c))&&!(t[0]==="cheat"&&!c.cheat)).map(t=>t[0]==="written"?["written",saName(c)]:t[0]==="plans"?["plans",pr()?"My plan":"Try Pro"]:t);
 const ledger=t=>`<pre class="ledger">${esc(t)}</pre>`;
 const saQ=x=>`<p style="font-weight:600;flex:1;min-width:240px;white-space:pre-line">${esc(x.q)}</p>`;
-function onTrial(){return pr()&&S.plan.src==="1-day free trial"&&!S.isAdmin}
 function timeLeft(){const ms=S.plan.until-Date.now();if(ms>=2*DAY)return Math.ceil(ms/DAY)+" days left";if(ms>=36e5)return Math.ceil(ms/36e5)+" hours left";return Math.max(1,Math.ceil(ms/6e4))+" min left"}
 
 function diagram(d,id){if(!d)return"";const areas=["a","b","d","e"];
@@ -643,7 +642,7 @@ function vAdmin(){const d=ui.admin;
  <div class="card stack"><h3>Professor Penguin, last 30 days</h3><div class="grid">${tile(d.ai.chat||0,"Questions asked","")}${tile(d.ai.grade||0,"Answers marked","")}${tile(d.ai.upload||0,"Uploads graded","")}</div><p class="small muted">Your exact AI bill is in the Anthropic console under Billing.</p></div>
  <div class="card stack"><h3>Newest users</h3>${d.recent.length?`<div class="tablewrap"><table><tr><th>Name</th><th>Email</th><th>Joined</th><th>Plan</th></tr>${d.recent.map(u=>`<tr><td>${esc(u.name||"")}</td><td>${esc(u.email)}</td><td>${new Date(u.joined).toLocaleDateString("en-CA",{month:"short",day:"numeric"})}</td><td><span class="pill ${u.plan==="Basic"?"":u.plan==="Paying"?"good":"gold"}">${esc(u.plan)}</span></td></tr>`).join("")}</table></div>`:'<p class="muted">No users yet.</p>'}</div>`}
 
-function vPlans(){return `<h2>Plans</h2>${onTrial()?say("You're on your free Pro day.","It ends in "+timeLeft().replace(" left","")+", then turns into $"+PRICE+" a month unless you cancel. <button class=\"btn sm gold\" data-act=\"buyNow\">Buy Pro now</button>"+(S.billing?" <button class=\"btn sm ghost\" data-act=\"billing\">Manage or cancel</button>":"")):pr()?say("Pro version",S.billing?"<button class=\"btn sm ghost\" data-act=\"billing\">Manage or cancel</button>":""):say("You are on Basic.",S.trial.day?"Get Pro for $"+PRICE+" a month. Cancel anytime.":"Try Pro free for a day. Card needed, cancel anytime.")}
+function vPlans(){return `<h2>Plans</h2>${pr()?say("Pro version",S.billing?"<button class=\"btn sm ghost\" data-act=\"billing\">Manage or cancel</button>":""):say("You are on Basic.",S.trial.day?"Get Pro for $"+PRICE+" a month. Cancel anytime.":"Try Pro free for a day. Card needed, cancel anytime.")}
  <div class="card row between"><span class="muted">Logged in as <strong>${esc(S.user.email)}</strong></span><button class="btn sm ghost" data-act="pwOpen">${S.user.hasPw?"Change password":"Set a password"}</button></div>
  ${planCards(true)}
  <div class="card stack"><h3>Two ways to get Pro free</h3><ul class="ticks"><li>1 day free, then $${PRICE} a month unless you cancel ${S.trial.day?"(used)":""}</li><li>Refer a friend to get Pro</li></ul>
@@ -865,7 +864,6 @@ const A={
   async trialWeek(){if(S.trial.week)return;ui.upsell=null;await A.checkout(true)},
   async subscribe(){ui.upsell=null;await A.checkout(false)},
   async checkout(trial){toast("Opening secure checkout...");try{const r=await api("/api/checkout",{trial:trial===true});location.href=r.url}catch(e){if(/free Pro day/.test(e.message)){S.trial={day:true,week:true};render()}toast(e.message)}},
-  async buyNow(){if(!confirm("End your free day and start Pro now? Your card will be charged $"+PRICE+" today, then every month until you cancel."))return;toast("Starting Pro...");try{await api("/api/checkout",{buyNow:true});toast("You're on Pro. Thanks!");setTimeout(()=>location.reload(),2500)}catch(e){toast(e.message)}},
   async cancelRenew(){await A.billing()},
   async resumeRenew(){await A.billing()},
   async billing(){toast("Opening your billing page...");try{const r=await api("/api/portal",{});location.href=r.url}catch(e){toast(e.message)}},
