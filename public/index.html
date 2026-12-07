@@ -863,7 +863,7 @@ const A={
  async trialDay(){if(S.trial.day)return;ui.upsell=null;await A.checkout(true)},
   async trialWeek(){if(S.trial.week)return;ui.upsell=null;await A.checkout(true)},
   async subscribe(){ui.upsell=null;await A.checkout(false)},
-  async checkout(trial){toast("Opening secure checkout...");try{const r=await api("/api/checkout",{trial:trial===true});location.href=r.url}catch(e){toast(e.message)}},
+  async checkout(trial){toast("Opening secure checkout...");try{const r=await api("/api/checkout",{trial:trial===true});location.href=r.url}catch(e){if(/free Pro day/.test(e.message)){S.trial={day:true,week:true};render()}toast(e.message)}},
   async cancelRenew(){await A.billing()},
   async resumeRenew(){await A.billing()},
   async billing(){toast("Opening your billing page...");try{const r=await api("/api/portal",{});location.href=r.url}catch(e){toast(e.message)}},

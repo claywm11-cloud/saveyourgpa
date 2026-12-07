@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { json, getUser, isPremium } from "./_lib/common.js";
 
 // Starts a Stripe Checkout page for the monthly plan.
-// Body: { trial: true } for the 7-days-free-with-a-card option.
+// Body: { trial: true } for the one free day (card required, then monthly unless cancelled).
 export async function POST(req) {
   const me = await getUser(req);
   if (!me) return json({ error: "Sign in first." }, 401);
@@ -28,8 +28,27 @@ export async function POST(req) {
     await me.db.from("profiles").update({ stripe_customer_id: customer }).eq("id", p.id);
   }
 
-  // One free day per person: card goes in now, then it becomes monthly unless they cancel.
-  const withTrial = !!body.trial && !p.card_trial_used && !p.trial_used;
+  // One free day per account, checked against Stripe itself as well as our own record,
+  // so a delayed or missed webhook can't hand out a second trial.
+  const subs = await stripe.subscriptions.list({ customer, status: "all", limit: 100 });
+  const hadTrial = subs.data.some((x) => x.trial_start);
+  if (hadTrial && !p.card_trial_used) {
+    await me.db.from("profiles").update({ card_trial_used: true, trial_used: true }).eq("id", p.id);
+  }
+  // Never start a second subscription while one is still running.
+  if (subs.data.some((x) => ["active", "trialing", "past_due"].includes(x.status) && !x.cancel_at_period_end)) {
+    return json({ error: "You already have Pro." }, 400);
+  }
+  const trialUsed = hadTrial || p.card_trial_used || p.trial_used;
+  // Asked for the free day but already had it: say so instead of charging them by surprise.
+  if (body.trial && trialUsed) {
+    return json({ error: "You've already used your free Pro day. You can still get Pro for $6.99 a month and cancel any time.", trialUsed: true }, 409);
+  }
+  const withTrial = !!body.trial && !trialUsed;
+
+  // Close any checkout pages this student left open, so two tabs can't both start a free day.
+  const open = await stripe.checkout.sessions.list({ customer, status: "open", limit: 20 });
+  for (const s of open.data) await stripe.checkout.sessions.expire(s.id).catch(() => {});
   const site = process.env.SITE_URL;
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
