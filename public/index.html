@@ -730,8 +730,11 @@ function confirmLoginScreen(){const c=ui.confirmLogin;
  </div></main></div>`}
 function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
  return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><span class="pill gold" style="align-self:flex-start">Pro</span><h3 id="up-t" style="font-size:1.3rem">${esc(u.title)}</h3><p class="muted">${esc(u.msg)}</p></div></div>
- <div class="stack" style="gap:10px"><button class="btn gold lg" data-act="upsellBuy">Get Pro for one month, $${PRICE}</button>${S.trial.day?"":`<button class="btn" data-act="trialDay">Try 1 day free (card needed)</button>`}<button class="btn ghost" data-act="upsellRefer">Refer a friend, get Pro</button><div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
- <p class="small muted">$${PRICE} a month. Renews every month.</p></div></div>`}
+ <p style="font-weight:600;margin:0">Get Pro free:</p>
+ <div class="stack" style="gap:10px">${S.trial.day?"":`<button class="btn gold lg" data-act="trialDay">Try Pro free for a day</button>`}<button class="btn ${S.trial.day?"gold lg":""}" data-act="upsellRefer">Refer a friend, get 30 minutes of Pro</button>
+ <button class="btn sm ghost" data-act="upsellBuy">Or get Pro now, $${PRICE} a month</button>
+ <div class="row between"><button class="btn sm ghost" data-act="upsellPlans">Compare plans</button><button class="btn sm ghost" data-act="upsellClose">Not now</button></div></div>
+ <p class="small muted">${S.trial.day?"":"The free day needs a card and turns into $"+PRICE+" a month unless you cancel. "}You get 30 minutes of Pro for every friend who signs up with your link.</p></div></div>`}
 
 /* ---------- render ---------- */
 function render(){const keep={};document.querySelectorAll("[data-keep]").forEach(e=>keep[e.id]=e.value);
