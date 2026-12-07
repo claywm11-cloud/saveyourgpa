@@ -35,6 +35,27 @@ export async function POST(req) {
   if (hadTrial && !p.card_trial_used) {
     await me.db.from("profiles").update({ card_trial_used: true, trial_used: true }).eq("id", p.id);
   }
+  // On the free day and wants to pay now: end the trial early and charge the card
+  // they already gave, instead of starting a second subscription.
+  const trialing = subs.data.find((x) => x.status === "trialing");
+  if (trialing && !body.buyNow) {
+    return json({ error: "You're on your free Pro day. Tap Buy Pro at the top to start your monthly plan now." }, 400);
+  }
+  if (body.buyNow) {
+    if (!trialing) return json({ error: "You're not on a free Pro day right now." }, 400);
+    try {
+      await stripe.subscriptions.update(trialing.id, {
+        trial_end: "now",
+        cancel_at_period_end: false,
+        proration_behavior: "none",
+        payment_behavior: "error_if_incomplete",
+      });
+    } catch (e) {
+      return json({ error: "Your card didn't go through. Update it under Manage, then try again." }, 402);
+    }
+    return json({ ok: true, upgraded: true });
+  }
+
   // Never start a second subscription while one is still running.
   if (subs.data.some((x) => ["active", "trialing", "past_due"].includes(x.status) && !x.cancel_at_period_end)) {
     return json({ error: "You already have Pro." }, 400);
