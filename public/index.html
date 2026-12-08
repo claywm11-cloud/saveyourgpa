@@ -361,6 +361,11 @@ function usage(){if(S.usage.day!==today()){S.usage.day=today();S.usage.mcq=0;S.u
 function touch(){const t=today();if(S.streak.last===t)return;const y=new Date(Date.now()-DAY).toLocaleDateString("en-CA");S.streak={last:t,n:S.streak.last===y?S.streak.n+1:1}}
 function toast(m){ui.toast=m;render();setTimeout(()=>{if(ui.toast===m){ui.toast="";render()}},3200)}
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+/* Answer options show in a new random order each set, so students can't just remember "it's C".
+   Answers are still saved by the original option, so scoring and progress don't change. */
+let PERM={};const ord=q=>PERM[q.id]||(PERM[q.id]=shuffle(q.options.map((_,i)=>i)));
+/* Spread topics out so a set doesn't put several questions from one topic in a row. */
+function spreadTopics(qs){const out=[],left=qs.slice();while(left.length){const last=out.length?out[out.length-1].topic:null;let k=left.findIndex(q=>q.topic!==last);if(k<0)k=0;out.push(left.splice(k,1)[0])}return out}
 
 /* ---------- scoring ---------- */
 function mcqMastered(code,q){const r=P(code).mcq[q.id];return r&&r[0]>r[1]}
@@ -503,7 +508,7 @@ function mockSA(c){if(!c.written)return[];const pool=shuffle(c.sa),est=pool.find
 function startQuiz(onlyMissed){const c=C(),p=P(S.cur);let pool=c.mcq;
  if(onlyMissed)pool=pool.filter(q=>{const r=p.mcq[q.id];return r&&r[1]>=r[0]});
  const rank=q=>{const r=p.mcq[q.id];return !r?0:r[1]>=r[0]?1:2};
- ui.quiz={ids:shuffle(pool).sort((a,b)=>rank(a)-rank(b)).slice(0,10).map(q=>q.id),i:0,pick:null,score:0}}
+ PERM={};ui.quiz={ids:spreadTopics(shuffle(pool).sort((a,b)=>rank(a)-rank(b)).slice(0,10)).map(q=>q.id),i:0,pick:null,score:0}}
 /* ---------- graphs for multiple choice questions ---------- */
 function chart(g){if(!g)return"";const W=420,H=270,L=46,B=226,R=356,T=18,X=g.max[0],Y=g.max[1];
  const sx=x=>L+x/X*(R-L),sy=y=>B-y/Y*(B-T),col=c=>({blue:"var(--blue)",gold:"var(--gold-deep)",red:"var(--bad)",green:"var(--good)",grey:"var(--muted)"}[c]||"var(--blue)");
@@ -537,7 +542,7 @@ function vQuiz(){const c=C(),q=ui.quiz,u=usage();
  return `<div class="row between"><h2>Question ${q.i+1} of ${q.ids.length}</h2><span class="pill">${esc(x.topic||"General")}</span></div>
  <div class="bar"><span style="width:${q.i/q.ids.length*100}%"></span></div>
  <div class="card stack"><p style="font-size:1.12rem;font-weight:600">${esc(x.q)}</p>${chart(x.graph)}
- ${x.options.map((o,i)=>`<button class="opt ${q.pick===null?"":i===x.answer?"right":i===q.pick?"wrong":""}" data-act="pick" data-a="${i}" ${q.pick===null?"":"disabled"}><span class="ltr">${"ABCDEF"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+ ${ord(x).map((i,n)=>`<button class="opt ${q.pick===null?"":i===x.answer?"right":i===q.pick?"wrong":""}" data-act="pick" data-a="${i}" ${q.pick===null?"":"disabled"}><span class="ltr">${"ABCDEF"[n]}</span><span>${esc(x.options[i])}</span></button>`).join("")}</div>
  ${q.pick===null?"":say(q.pick===x.answer?"Correct.":"Not quite.",esc(x.explain||""))+`<div><button class="btn" data-act="quizNext">${q.i+1===q.ids.length?"See my score":"Next question"}</button></div>`}`}
 
 function blankHint(b){const a=String(b.answer).split("|")[0].trim(),w=a.split(/\s+/);return (w.length>1?w.length+" words":a.length+" letters")+', starts with "'+a[0].toUpperCase()+'"'}
@@ -580,7 +585,7 @@ function vMock(){const c=C(),m=ui.mock;
   ${m.result.tpl?`<div class="card stack"><h3>${esc(c.templates[m.tpl].title)}</h3>${tplForm(c.templates[m.tpl].practice,"mt-",m.result.tpl)}${tplResult(m.result.tpl)}</div>`:""}
   <div><button class="btn" data-act="mockReset">Finish review</button></div>`;
  return `<div class="row between"><h2>${esc(c.code)} mock exam</h2><span class="pill">${Object.keys(m.ans).length} of ${qs.length} answered</span></div>
- ${qs.map((q,n)=>`<div class="card stack"><p style="font-weight:600">${n+1}. ${esc(q.q)}</p>${chart(q.graph)}${q.options.map((o,i)=>`<button class="opt ${m.ans[q.id]===i?"sel":""}" data-act="mockPick" data-a="${esc(q.id)}|${i}"><span class="ltr">${"ABCDEF"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>`).join("")}
+ ${qs.map((q,n)=>`<div class="card stack"><p style="font-weight:600">${n+1}. ${esc(q.q)}</p>${chart(q.graph)}${ord(q).map((i,n)=>`<button class="opt ${m.ans[q.id]===i?"sel":""}" data-act="mockPick" data-a="${esc(q.id)}|${i}"><span class="ltr">${"ABCDEF"[n]}</span><span>${esc(q.options[i])}</span></button>`).join("")}</div>`).join("")}
  ${sas.map(x=>`<div class="card stack"><div class="row between"><span class="pill">${esc(x.topic||"General")}</span><span class="pill">${x.marks} marks</span></div>${x.data?ledger(x.data):""}${saQ(x)}<textarea id="mk-${esc(x.id)}" data-keep class="${x.data?"work":""}" aria-label="Your answer"></textarea></div>`).join("")}
  ${m.tpl!=null?`<div class="card stack"><div class="row between"><h3>Complete the ${esc(c.templates[m.tpl].title.toLowerCase())}</h3><span class="pill">${c.templates[m.tpl].practice.marks} marks</span></div>${tplForm(c.templates[m.tpl].practice,"mt-",null)}</div>`:""}
  <div><button class="btn gold" data-act="mockSubmit" ${ui.busy==="mock"?"disabled":""}>${ui.busy==="mock"?"Marking your paper...":"Hand in my exam"}</button></div>`}
@@ -828,7 +833,7 @@ const A={
   if(text.length<15)return toast("Write a full answer first.");
   if(!pr()&&S.usage.sa>=LIMITS.sa)return needPremium("You used your "+LIMITS.sa+" free markings.",c.saLabel?"Pro marks unlimited problems, shows which steps you missed and gives the full worked solution.":"Pro marks unlimited short answers and shows the rubric points you missed with a model answer.")
   ui.busy=a;render();const r=await gradeSA(item,text);ui.busy="";S.usage.sa++;ui.sa[a]={r,deep:pr()};touch();save();render()},
- mockStart(){const c=C();if(!pr())return needPremium("Mock exams are Pro only.","Get Pro to sit a full paper built like the real exam and marked at the end.")
+ mockStart(){PERM={};const c=C();if(!pr())return needPremium("Mock exams are Pro only.","Get Pro to sit a full paper built like the real exam and marked at the end.")
   const tps=hasTpl(c)?c.templates.map((t,i)=>t.practice?i:-1).filter(i=>i>=0):[];ui.mock={ids:shuffle(c.mcq).slice(0,c.mockMcq||30).map(q=>q.id),sa:mockSA(c),tpl:tps.length?tps[Math.floor(Math.random()*tps.length)]:null,ans:{},result:null};render()},
  mockPick(a){const [id,i]=a.split("|");ui.mock.ans[id]=Number(i);render()},
  async mockSubmit(){const c=C(),m=ui.mock;ui.busy="mock";render();let got=0,total=m.ids.length;
