@@ -415,7 +415,7 @@ function planCards(inApp){const cc=inApp&&S.courses[S.cur]||{},ng=!!cc.noGrade,t
   ${inApp?`<div class="row">${S.trial.day?"":`<button class="btn gold" data-act="trialDay">Try 1 day free</button>`}<button class="btn ghost" data-act="subscribe">Subscribe, $${PRICE} a month</button></div>${S.trial.day?"":`<p class="small muted">Free day: you add a card, and after 24 hours it becomes $${PRICE} a month unless you cancel.</p>`}`:""}</div></div>`}
 
 const ICON=d=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const footer=()=>`<footer class="foot"><div class="wrap">${logo}<p class="small muted" style="max-width:60ch">SaveYourGPA is an independent study tool made by students. It is not affiliated with, endorsed by or connected to Wilfrid Laurier University.</p><p class="small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/refunds">Refunds</a> · <a href="mailto:claywm11@gmail.com">Contact</a></p></div></footer>`;
+const footer=()=>`<footer class="foot"><div class="wrap">${logo}<p class="small muted" style="max-width:60ch">SaveYourGPA is an independent study tool made by students. It is not affiliated with, endorsed by or connected to Wilfrid Laurier University.</p><p class="small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/refunds">Refunds</a> · <a role="button" tabindex="0" data-act="helpOpen" style="cursor:pointer;text-decoration:underline">Help and feedback</a></p></div></footer>`;
 function landing(){const b=DEFAULT.BU111;
  return `<div class="top"><div class="wrap">${logo}<span style="flex:1"></span><button class="btn sm ghost" data-act="showLogin">Log in</button><button class="btn sm ghost" data-act="wantPro">Try Pro</button><button class="btn sm gold" data-act="startFree">Start free</button></div></div>
 <div class="wrap"><section class="hero">
@@ -446,7 +446,7 @@ function shell(body){const r=route(),pr=premium();
  return `<div class="top"><div class="wrap">${logo}
   <div class="courses" aria-label="Your courses">${S.enrolled.map(c=>`<button class="chip ${c===S.cur?"on":""}" data-act="course" data-a="${esc(c)}">${esc(c)}</button>`).join("")}<button class="chip" data-act="addCourse" aria-label="Add or drop courses">+</button></div>
   ${pr?`<span class="pill gold">Pro version${S.plan.renew?"":", "+timeLeft()}</span>`:`<button class="btn sm" data-act="go" data-a="refer"><span class="wide-only">Refer a friend for Pro</span><span class="narrow-only">Refer for Pro</span></button><button class="btn gold sm" data-act="tryPremium">Try Pro</button>`}
-  <button class="btn ghost sm" data-act="signout">Sign out</button></div>
+  <button class="btn ghost sm" data-act="helpOpen">Help</button><button class="btn ghost sm" data-act="signout">Sign out</button></div>
   <nav class="tabs">${tabsFor(C()).map(t=>`${t[0]===(C().noGrade?"tutor":"grade")?'<span class="tabsep" aria-hidden="true"></span>':""}<button class="tab ${t[0]===r?"on":""}" data-act="go" data-a="${t[0]}" ${t[0]===r?'aria-current="page"':""}>${t[1]}</button>`).join("")}</nav></div>
  <div class="wrap"><main class="stack">${body}</main></div>${footer()}`}
 
@@ -645,7 +645,8 @@ function vAdmin(){const d=ui.admin;
  <div class="card stack"><h3>Courses students picked</h3>${cs.length?cs.map(([k,v])=>`<div class="row" style="gap:10px;flex-wrap:nowrap"><span style="width:70px;font-weight:600">${esc(k)}</span><div style="flex:1;background:var(--soft);border-radius:6px;height:14px"><div style="width:${v/cmax*100}%;background:var(--gold);height:100%;border-radius:6px"></div></div><span style="width:30px;text-align:right">${v}</span></div>`).join(""):'<p class="muted">No one has picked courses yet.</p>'}</div>
  <div class="card stack"><h3>Studying</h3><div class="grid">${tile(d.study.answered,"Questions answered","Multiple choice, all time")}${tile(d.study.mocks,"Mock exams finished",d.study.mocks7+" this week")}${tile(d.study.mocks?d.study.mockAvg+"%":"-","Average mock exam score","")}${tile(d.study.blanks,"Fill in the blanks done","")}</div>${Object.keys(d.study.mocksBy).length?`<p class="small muted">Mock exams by course: ${Object.entries(d.study.mocksBy).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+" "+v).join(", ")}</p>`:""}<p class="small muted">Mock exams are counted from Dec 5, 2026 on.</p></div>
  <div class="card stack"><h3>Professor Penguin, last 30 days</h3><div class="grid">${tile(d.ai.chat||0,"Questions asked","")}${tile(d.ai.grade||0,"Answers marked","")}${tile(d.ai.upload||0,"Uploads graded","")}</div><p class="small muted">Your exact AI bill is in the Anthropic console under Billing.</p></div>
- <div class="card stack"><h3>Newest users</h3>${d.recent.length?`<div class="tablewrap"><table><tr><th>Name</th><th>Email</th><th>Joined</th><th>Plan</th></tr>${d.recent.map(u=>`<tr><td>${esc(u.name||"")}</td><td>${esc(u.email)}</td><td>${new Date(u.joined).toLocaleDateString("en-CA",{month:"short",day:"numeric"})}</td><td><span class="pill ${u.plan==="Basic"?"":u.plan==="Paying"?"good":"gold"}">${esc(u.plan)}</span></td></tr>`).join("")}</table></div>`:'<p class="muted">No users yet.</p>'}</div>`}
+ <div class="card stack"><h3>Newest users</h3>${d.recent.length?`<div class="tablewrap"><table><tr><th>Name</th><th>Email</th><th>Joined</th><th>Plan</th></tr>${d.recent.map(u=>`<tr><td>${esc(u.name||"")}</td><td>${esc(u.email)}</td><td>${new Date(u.joined).toLocaleDateString("en-CA",{month:"short",day:"numeric"})}</td><td><span class="pill ${u.plan==="Basic"?"":u.plan==="Paying"?"good":"gold"}">${esc(u.plan)}</span></td></tr>`).join("")}</table></div>`:'<p class="muted">No users yet.</p>'}</div>
+ <div class="card stack"><h3>Help and feedback</h3>${d.feedback&&d.feedback.length?`<div class="tablewrap"><table><tr><th>When</th><th>From</th><th>About</th><th>Message</th></tr>${d.feedback.map(f=>`<tr><td style="white-space:nowrap">${new Date(f.created_at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</td><td><a href="mailto:${esc(f.email)}?subject=${encodeURIComponent("Re: your SaveYourGPA message")}">${esc(f.name||f.email)}</a><div class="small muted">${esc(f.email)}</div></td><td><span class="pill">${esc((HELP_KINDS.find(k=>k[0]===f.kind)||[0,f.kind])[1])}</span>${f.course?` <span class="pill">${esc(f.course)}</span>`:""}</td><td style="white-space:pre-wrap;min-width:240px">${esc(f.message)}</td></tr>`).join("")}</table></div><p class="small muted">Tap a name to reply by email.</p>`:'<p class="muted">No messages yet.</p>'}</div>`}
 
 function vPlans(){return `<h2>Plans</h2>${pr()?say("Pro version",S.billing?"<button class=\"btn sm ghost\" data-act=\"billing\">Manage or cancel</button>":""):say("You are on Basic.",S.trial.day?"Get Pro for $"+PRICE+" a month. Cancel anytime.":"Try Pro free for a day. Card needed, cancel anytime.")}
  <div class="card row between"><span class="muted">Logged in as <strong>${esc(S.user.email)}</strong></span><button class="btn sm ghost" data-act="pwOpen">${S.user.hasPw?"Change password":"Set a password"}</button></div>
@@ -733,6 +734,28 @@ function confirmLoginScreen(){const c=ui.confirmLogin;
  <p class="muted">${c.err?esc(c.err):c.type==="recovery"?"Tap the button, then you'll pick a new password.":"Tap the button to finish logging in to SaveYourGPA."}</p>
  ${c.err?`<button class="btn gold lg" data-act="confirmBack">Send a new link</button>`:`<button class="btn gold lg" data-act="confirmLogin" ${ui.busy==="confirm"?"disabled":""}>${ui.busy==="confirm"?"Logging in...":c.type==="recovery"?"Continue":"Log in"}</button>`}
  </div></main></div>`}
+/* ---------- help and feedback ---------- */
+const HELP_KINDS=[["feedback","Feedback or an idea"],["problem","Something isn't working"],["account","Can't log in, or account help"],["billing","Pro, billing or refunds"],["content","A question or answer looks wrong"]];
+const HELP_FAQ=[
+ ["I didn't get my sign-up or login email","Check your Junk folder in Outlook. Emails come from login@saveyourgpa.ca. Still nothing after a few minutes? Ask for a new link from the login box. If it keeps happening, send us a message below."],
+ ["I forgot my password","On the login box, tap <strong>Forgot your password?</strong> and we'll email you a link to set a new one."],
+ ["How do I cancel Pro?","Go to <strong>Plans</strong> and tap <strong>Manage or cancel</strong>. You keep Pro until the end of the time you've paid for. On the free day, cancel before it ends and you won't be charged."],
+ ["Can I get a refund?","See our <a href=\"/refunds\">refund policy</a>, or send us a message below and pick <em>Pro, billing or refunds</em>."],
+ ["Is SaveYourGPA run by Laurier?","No. It's an independent study tool made by students, and isn't affiliated with Wilfrid Laurier University."]];
+function helpUI(){if(!ui.help)return"";const h=ui.help,me=S.user&&S.user.email;
+ const codes=(S.enrolled&&S.enrolled.length?S.enrolled:"BU111 EC120 PS101 BU127 MA129 KP100 BI110".split(" "));
+ const body=h.sent?say("Thanks, we got it.","We read every message and usually reply within a day to <strong>"+esc(h.sent)+"</strong>.")+`<div class="row"><button class="btn gold" data-act="helpClose">Done</button></div>`
+ :`<details class="card"><summary><strong>Quick answers</strong></summary><div class="stack" style="margin-top:10px">${HELP_FAQ.map(f=>`<div><p style="font-weight:600;margin:0">${f[0]}</p><p class="small muted" style="margin:2px 0 0">${f[1]}</p></div>`).join("")}</div></details>
+ <label class="stack" style="gap:4px"><span class="small">What's it about?</span><select id="help-kind" data-keep>${HELP_KINDS.map(k=>`<option value="${k[0]}">${k[1]}</option>`).join("")}</select></label>
+ <label class="stack" style="gap:4px"><span class="small">Course (if it's about one)</span><select id="help-course" data-keep><option value="">Not about a course</option>${codes.map(c=>`<option value="${esc(c)}" ${c===S.cur?"":""}>${esc(c)}</option>`).join("")}</select></label>
+ ${me?"":`<label class="stack" style="gap:4px"><span class="small">Your email, so we can reply</span><input id="help-email" type="email" data-keep placeholder="you@mylaurier.ca" autocomplete="email"></label>`}
+ <label class="stack" style="gap:4px"><span class="small">Your message</span><textarea id="help-msg" data-keep rows="5" maxlength="2000" placeholder="Tell us what happened, or what would make SaveYourGPA better."></textarea></label>
+ <input id="help-web" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+ ${h.err?`<p class="small" style="color:var(--bad)">${esc(h.err)}</p>`:""}
+ <div class="row between"><button class="btn sm ghost" data-act="helpClose">Close</button><button class="btn gold" data-act="helpSend" ${h.busy?"disabled":""}>${h.busy?"Sending...":"Send"}</button></div>
+ <p class="small muted">${me?"We'll reply to "+esc(me)+".":"We only use your email to reply."}</p>`;
+ return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="help-t"><div class="row" style="flex-wrap:nowrap;align-items:center">${penguin(48)}<h3 id="help-t" style="margin:0">Help and feedback</h3></div>${body}</div></div>`}
+
 function upsellUI(){const u=ui.upsell;if(!u||pr())return"";
  return `<div class="scrim"><div class="modal card stack" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${penguin(64)}<div class="stack" style="gap:6px"><span class="pill gold" style="align-self:flex-start">Pro</span><h3 id="up-t" style="font-size:1.3rem">${esc(u.title)}</h3><p class="muted">${esc(u.msg)}</p></div></div>
  <p style="font-weight:600;margin:0">Get Pro free:</p>
@@ -746,7 +769,7 @@ function render(){const keep={};document.querySelectorAll("[data-keep]").forEach
  const app=document.getElementById("app");let html;
  if(ui.confirmLogin&&!(S.user&&S.user.id))html=confirmLoginScreen();else if(!S.user)html=landing();else if(ui.needPw&&ui.contentReady)html=setPasswordScreen();else if(!ui.contentReady)html=`<div class="top"><div class="wrap">${logo}</div></div><div class="wrap"><main class="stack">${say(ui.contentErr?"Couldn't load your courses.":"Loading your courses...",ui.contentErr?"Check your connection and refresh the page.":"One second.")}</main></div>`;else if(!S.enrolled.length||ui.picking)html=pickCourses();
  else{if(!S.courses[S.cur])S.cur=S.enrolled[0];const v={home:vHome,cheat:vCheat,notes:vNotes,templates:vTemplates,cards:vCards,quiz:vQuiz,blanks:vBlanks,written:vWritten,mock:vMock,grade:vGrade,tutor:vTutor,refer:vRefer,plans:vPlans,manage:vManage,admin:vAdmin}[(route()==="grade"&&C().noGrade)||(route()==="templates"&&!hasTpl(C()))||(route()==="cheat"&&!C().cheat)||((route()==="admin"||route()==="manage")&&!S.isAdmin)?"home":route()];html=shell(v())+askUI()+upsellUI()+pwUI()}
- app.innerHTML=html+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:"");
+ app.innerHTML=html+helpUI()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:"");
  for(const id in keep){const e=document.getElementById(id);if(e&&id)e.value=keep[id]}
  const log=document.getElementById("ask-log");if(log)log.scrollTop=log.scrollHeight}
 const val=id=>{const e=document.getElementById(id);return e?e.value.trim():""};
@@ -866,6 +889,16 @@ const A={
   tryPremium(){needPremium("Try Pro","Unlimited questions, mock exams, in-depth marking with model answers, and a study plan across all your classes.")},
  upsellRefer(){ui.upsell=null;go("refer")},
  upsellClose(){ui.upsell=null;render()},
+ helpOpen(){ui.upsell=null;ui.help={};render()},
+ helpClose(){ui.help=null;render()},
+ async helpSend(){const g=id=>{const e=document.getElementById(id);return e?e.value:""};
+  const body={kind:g("help-kind"),course:g("help-course"),message:g("help-msg").trim(),email:g("help-email").trim(),website:g("help-web"),page:S.user?route():"login"};
+  if(body.message.length<5){ui.help={...ui.help,err:"Tell us a bit more, so we can help."};return render()}
+  if(!S.user&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)){ui.help={...ui.help,err:"Add your email so we can reply."};return render()}
+  ui.help={...ui.help,busy:true,err:null};render();
+  try{await api("/api/feedback",body);ui.help={sent:(S.user&&S.user.email)||body.email};["help-msg","help-email"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=""})}
+  catch(e){ui.help={...ui.help,busy:false,err:e.message}}
+  render()},
  upsellPlans(){ui.upsell=null;go("plans")},
  upsellBuy(){ui.upsell=null;A.subscribe()},
  async trialDay(){if(S.trial.day)return;ui.upsell=null;await A.checkout(true)},

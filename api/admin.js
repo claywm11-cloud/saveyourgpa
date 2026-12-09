@@ -19,6 +19,11 @@ export async function GET(req) {
   const since = new Date(now - 30 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const { data: usage = [] } = await db.from("ai_usage").select("day, kind, n").gte("day", since);
   const { count: referrals = 0 } = await db.from("referrals").select("referee", { count: "exact", head: true });
+  const { data: feedback = [] } = await db
+    .from("feedback")
+    .select("created_at, email, name, kind, course, page, message")
+    .order("created_at", { ascending: false })
+    .limit(50);
 
   const pro = (p) => p.premium_until && new Date(p.premium_until).getTime() + (p.renew ? 864e5 : 0) > now;
   // Matches Stripe: "paying" means a paid month (not a $0 trial), team accounts left out.
@@ -110,6 +115,7 @@ export async function GET(req) {
     onTrial,
     referrals,
     study,
+    feedback,
     signups,
     courses,
     ai,
