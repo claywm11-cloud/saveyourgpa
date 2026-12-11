@@ -15,7 +15,12 @@ export async function POST(req) {
 
   const db = admin();
   const sync = async (subId) => {
-    const sub = await stripe.subscriptions.retrieve(subId);
+    let sub = await stripe.subscriptions.retrieve(subId);
+    // Cancelling during the free day ends it on the spot: no charge, and Pro turns off right away.
+    // Paid months still run to the end of the month (cancel_at_period_end).
+    if (sub.status === "trialing" && (sub.cancel_at_period_end || sub.cancel_at)) {
+      sub = await stripe.subscriptions.cancel(sub.id);
+    }
     const item = sub.items?.data?.[0];
     const end = sub.current_period_end || item?.current_period_end;
     const live = ["active", "trialing", "past_due"].includes(sub.status);
